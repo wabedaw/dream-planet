@@ -1,5 +1,6 @@
 // Game content: careers, skills, friendly characters.
 import { LL } from './i18n.js';
+import { EGYPT } from './planet.js';
 
 export const SKILLS = [
   { id: 'curious', name: LL('好奇心', 'Curiosity'), title: LL('小小探险家', 'Little Explorer'), color: '#4d8ff0' },
@@ -12,7 +13,7 @@ export const SKILLS = [
 export const SK = Object.fromEntries(SKILLS.map(s => [s.id, s]));
 
 // `type[1]` is shown after "适合…的你": in English it is a verb phrase that follows "if you …".
-export const JOBS = [
+const SG_JOBS = [
   {
     id: 'rocket', job: LL('航空工程师', 'Aircraft Engineer'), place: LL('樟宜机场', 'Changi Airport'), color: '#ff6f4f',
     skills: ['hands', 'focus', 'curious'],
@@ -176,7 +177,7 @@ export const ICONS = {
 };
 
 // Places to discover around the island. The world decides where they stand.
-export const LANDMARKS = [
+const SG_LANDMARKS = [
   { id: 'mbs', name: LL('滨海湾金沙', 'Marina Bay Sands'), color: '#3b7ea1', fact: LL('三栋 55 层高的酒店大楼，楼顶托着一艘长长的“空中花园船”。', 'Three 55-storey hotel towers hold up a long “sky garden ship” on their roofs.') },
   { id: 'merlion', name: LL('鱼尾狮', 'Merlion'), color: '#2a9d8f', fact: LL('狮子头代表“狮城”这个名字，鱼身代表新加坡从小渔村起步。', 'The lion head stands for the name “Lion City” (Singapura), and the fish body shows that Singapore began as a small fishing village.') },
   { id: 'esplanade', name: LL('滨海艺术中心', 'Esplanade'), color: '#b48a3c', fact: LL('两个圆顶上盖着 7000 多片三角形铝遮阳片，既挡太阳又透光，大家都叫它“榴梿”。', 'Its two domes are covered with more than 7,000 triangle-shaped aluminium sunshades that block the sun but let light in. Everyone calls it “the Durian”.') },
@@ -196,7 +197,7 @@ export const LANDMARKS = [
 
 // Friendly characters who share facts. `at` is [polar angle, azimuth] on the planet.
 // `id` stays the same in both languages (saves list the friends you have met by it); `name` is what is shown.
-export const NPCS = [
+const SG_NPCS = [
   {
     id: '邮递员阿乐', // i18n-ok: save key, not shown
     name: LL('邮递员阿乐', 'Postman Ah Lok'), at: [0.74, Math.PI / 6],
@@ -228,3 +229,10 @@ export const NPCS = [
     lines: [LL('上车下车都要拍一下卡，车费会自动算好。', 'Tap your card when you get on and when you get off. The fare is worked out for you.'), LL('新加坡的车靠左行驶，过马路要先看右边！', 'In Singapore, cars drive on the left, so look right first before you cross the road!'), LL('走到巴士站就能坐车，一下子就到星球另一边。', "Walk to a bus stop and hop on. You'll be on the other side of the planet in no time!")],
   },
 ];
+
+// the planet being played picks its own careers, landmarks and people (Egypt's are only loaded when you are there)
+const EG = EGYPT ? await import('./egypt/data.js') : null;
+export const JOBS = EG ? EG.JOBS : SG_JOBS;
+export const LANDMARKS = EG ? EG.LANDMARKS : SG_LANDMARKS;
+export const NPCS = EG ? EG.NPCS : SG_NPCS;
+if (EG) Object.assign(ICONS, EG.ICONS);

@@ -3,10 +3,10 @@
 import * as THREE from './three.js';
 import { GLOW } from './toon.js';
 import { NIGHT_MATS, canvasTex } from './builds.js';
-import { orient, tangentToward, NORTH } from './world.js';
+import { orient, tangentToward, NORTH } from './sphere.js';
 
 const C = c => new THREE.Color(c);
-const DAY = { sky: ['#6f8d9a', '#a3b9bf', '#cbd7d5', '#e1e6dd'].map(C), fog: C('#bfcdce'), hs: C('#eef3f2'), hg: C('#5d7050'), hi: 1.55, sun: C('#fff0d8'), si: 2.35, fi: 0.4 };
+const DAY0 = { sky: ['#6f8d9a', '#a3b9bf', '#cbd7d5', '#e1e6dd'].map(C), fog: C('#bfcdce'), hs: C('#eef3f2'), hg: C('#5d7050'), hi: 1.55, sun: C('#fff0d8'), si: 2.35, fi: 0.4 };
 const NIGHT = { sky: ['#0b1433', '#1b2b5e', '#33447a', '#565c86'].map(C), fog: C('#1f2a4a'), hs: C('#8a9bd0'), hg: C('#2f3a55'), hi: 0.78, sun: C('#b8c8ff'), si: 0.7, fi: 0.16 };
 const STOPS = [0, 0.42, 0.78, 1];
 
@@ -25,6 +25,8 @@ const moonTex = () => canvasTex(128, 128, (x, w) => {
 });
 
 export function createNight({ scene, camera, hemi, sun, fill, world, R, explorer }) {
+  // a planet may bring its own daytime sky (Egypt's is bluer and drier): world.look = { sky: [4 colours], fog, ground }
+  const L = world.look, DAY = L ? { ...DAY0, sky: L.sky.map(C), fog: C(L.fog), hg: C(L.ground) } : DAY0;
   // the sky: one gradient redrawn while it fades
   const cv = document.createElement('canvas'); cv.width = 2; cv.height = 512;
   const cx = cv.getContext('2d'), sky = new THREE.CanvasTexture(cv); sky.colorSpace = THREE.SRGBColorSpace;

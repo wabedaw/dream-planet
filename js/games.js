@@ -4,6 +4,7 @@ import { JOBS, SK, ICONS } from './data.js';
 import { state, save, bestOf } from './state.js';
 import { sfx } from './audio.js';
 import { LL, EN } from './i18n.js';
+import { HOME_TXT } from './planet-text.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -112,12 +113,18 @@ export function face(kind, fur, happy) {
     panda: `<circle cx="30" cy="40" r="14" fill="#2f2a33" ${st}/><circle cx="90" cy="40" r="14" fill="#2f2a33" ${st}/>`,
     deer: `<path d="M46 38Q42 22 36 10M40 24Q32 22 27 14M74 38Q78 22 84 10M80 24Q88 22 93 14" fill="none" stroke="#9a6a40" stroke-width="5" stroke-linecap="round"/><ellipse cx="22" cy="56" rx="17" ry="8" fill="${fur}" ${st} transform="rotate(-24 22 56)"/><ellipse cx="98" cy="56" rx="17" ry="8" fill="${fur}" ${st} transform="rotate(24 98 56)"/><ellipse cx="23" cy="56" rx="9" ry="3.4" fill="#f3c9a8" transform="rotate(-24 23 56)"/><ellipse cx="97" cy="56" rx="9" ry="3.4" fill="#f3c9a8" transform="rotate(24 97 56)"/>`,
     fox: `<path d="M24 58L28 12 60 40z" fill="${fur}" ${st} stroke-linejoin="round"/><path d="M96 58L92 12 60 40z" fill="${fur}" ${st} stroke-linejoin="round"/><path d="M32 46L33 24 48 38z" fill="#fff3e6"/><path d="M88 46L87 24 72 38z" fill="#fff3e6"/>`,
-  }[kind];
+    // Egypt's animals: a camel's small ears and topknot, a donkey's tall ears; a sea turtle has none
+    camel: `<ellipse cx="24" cy="50" rx="11" ry="6.5" fill="${fur}" ${st} transform="rotate(-28 24 50)"/><ellipse cx="96" cy="50" rx="11" ry="6.5" fill="${fur}" ${st} transform="rotate(28 96 50)"/><path d="M46 34q4-12 10-4q4-9 9 0q6-7 9 5z" fill="${fur}" ${st} stroke-linejoin="round"/>`,
+    donkey: `<ellipse cx="38" cy="22" rx="9" ry="26" fill="${fur}" ${st} transform="rotate(-16 38 22)"/><ellipse cx="82" cy="22" rx="9" ry="26" fill="${fur}" ${st} transform="rotate(16 82 22)"/><ellipse cx="38" cy="24" rx="4" ry="16" fill="#e9dcd2" transform="rotate(-16 38 24)"/><ellipse cx="82" cy="24" rx="4" ry="16" fill="#e9dcd2" transform="rotate(16 82 24)"/>`,
+  }[kind] || '';
   const mouth = happy ? '<path d="M50 88q10 9 20 0" fill="none" stroke="#3b2f3f" stroke-width="3" stroke-linecap="round"/>' : '<path d="M50 92q10-8 20 0" fill="none" stroke="#3b2f3f" stroke-width="3" stroke-linecap="round"/>';
   const muzzle = kind === 'fox' ? '<path d="M34 80q26 30 52 0q-8 20-26 22q-18-2-26-22z" fill="#fff3e6"/>' : '';
   const marks = {
     panda: '<ellipse cx="44" cy="67" rx="10" ry="13" fill="#2f2a33" transform="rotate(28 44 67)"/><ellipse cx="76" cy="67" rx="10" ry="13" fill="#2f2a33" transform="rotate(-28 76 67)"/>',
     deer: '<ellipse cx="60" cy="88" rx="19" ry="13" fill="#f6e3cc"/><circle cx="50" cy="45" r="3" fill="#fff3e3"/><circle cx="62" cy="41" r="2.6" fill="#fff3e3"/><circle cx="71" cy="47" r="2.2" fill="#fff3e3"/>',
+    camel: '<ellipse cx="60" cy="88" rx="23" ry="15" fill="#ecd3ac"/>',
+    donkey: '<ellipse cx="60" cy="89" rx="21" ry="14" fill="#ece6de"/>',
+    turtle: '<g fill="#000" opacity=".12"><circle cx="47" cy="46" r="5"/><circle cx="60" cy="40" r="5.5"/><circle cx="73" cy="46" r="5"/></g>',
   }[kind] || '';
   const eyes = kind === 'panda'
     ? '<circle cx="45" cy="66" r="4.6" fill="#fff"/><circle cx="75" cy="66" r="4.6" fill="#fff"/><circle cx="45.6" cy="66.4" r="2.6" fill="#3b2f3f"/><circle cx="74.4" cy="66.4" r="2.6" fill="#3b2f3f"/>'
@@ -2029,7 +2036,7 @@ export function openJob(job, { onClose, onResult, start = null, inside = false }
           <ul class="cert-list">${core(C).map((c, i) => `<li><span>${LL(`第 ${i + 1} 课 · ${c.name}`, `Lesson ${i + 1} · ${c.name}`)}<small>${c.rank}</small></span>${starRow(t[i])}</li>`).join('')}${adv ? `<li class="adv"><span>${LL(`进阶 · ${C[CORE].name}`, `Advanced · ${C[CORE].name}`)}<small>${C[CORE].rank}</small></span>${starRow(t[CORE])}</li>` : ''}</ul>
           <div class="cert-foot"><span>${today()}<br>${LL('职业性格：', 'Personality: ')}${job.type[0]}</span><i class="seal"><b>${job.place}</b><em>${LL('培训中心', 'Training Centre')}</em></i></div>
         </div>
-        ${news && news.gain ? `<p class="gain">${LL(`结业奖励 +${news.gain} 梦想值${news.fresh ? ' · 梦想树点亮了一盏新灯笼' : ''}`, `Graduation reward +${news.gain} Dream Points${news.fresh ? ' · A new lantern lights up on the Supertree' : ''}`)}</p>` : ''}
+        ${news && news.gain ? `<p class="gain">${LL(`结业奖励 +${news.gain} 梦想值`, `Graduation reward +${news.gain} Dream Points`)}${news.fresh ? ` · ${HOME_TXT.newLight}` : ''}</p>` : ''}
         <div class="chips">${job.skills.map(s => `<span class="chip${news ? ' up' : ''}" style="--sc:${SK[s].color}">${SK[s].name}${news ? ' ↑' : ''}</span>`).join('')}</div>
         <div class="reflect">
           <h3>${LL(`${job.job}，会是你未来的工作吗？`, `Could you be ${aan(job.job)} one day?`)}</h3>
@@ -2143,3 +2150,5 @@ export function rankName(id) {
 }
 
 export { JOBS };
+// for the careers of other planets (js/egypt/careers/*.play.js): the course table to add to, and the shared drills
+export { COURSES, orderDrill, judgeDrill, planDrill, pickDrill, spotDrill, score, shake, peek, readTime, aan, $, shuffle, esc, svgEl };

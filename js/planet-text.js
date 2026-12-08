@@ -1,0 +1,65 @@
+// The words that change with the planet: what lights up for each career, where the fireworks are, how you get about.
+import { LL } from './i18n.js';
+import { EGYPT } from './planet.js';
+
+const an = s => (/^[AEIOU]/i.test(s) ? 'an ' : 'a ') + s;
+
+export const HOME_TXT = EGYPT ? {
+  where: LL('埃及', 'Egypt'),
+  kicker: LL('埃及 · 职业探索小冒险', 'Egypt · A little career adventure'),
+  brand: LL('埃及职业探索', 'Egypt career explorer'),
+  lead: LL('在一颗埃及小星球上散步：看看金字塔和狮身人面像，坐船沿尼罗河从北极的金字塔开到南极的帝王谷，走进八个职业培训中心：文物修复师、运河引航员、埃及学家、农业工程师、兽医、考古学家、海洋生物学家和太阳能工程师。像真正的从业者一样上课、练技能，发现你身上闪闪发光的本领。',
+    'Stroll around a little Egypt planet: see the pyramids and the Sphinx, sail up the River Nile from the pyramids at the North Pole to the Valley of the Kings at the South Pole, and walk into eight career training centres: conservator, canal pilot, Egyptologist, agricultural engineer, vet, archaeologist, marine biologist and solar engineer. Take lessons and practise skills like real workers do, and discover the shining talents you have inside.'),
+  lights: LL('方尖碑金顶', 'Obelisk gold tips'),
+  allLit: LL('方尖碑的金顶全部点亮啦！', 'All the obelisk tips are shining!'),
+  lightNo: n => LL(`点亮第 ${n} 座方尖碑的金顶`, `light the gold tip of obelisk no. ${n}`),
+  newLight: LL('方尖碑广场上又一座方尖碑亮起了金顶', 'Another obelisk on Obelisk Plaza shines gold'),
+  litCount: (n, all) => LL(`已点亮 ${n} / ${all} 座方尖碑`, `Obelisks lit: ${n} / ${all}`),
+  treeSmall: LL('职业方尖碑', 'Career obelisks'),
+  treeName: LL('方尖碑广场', 'Obelisk Plaza'),
+  lit: job => LL(`「${job}」方尖碑的金顶亮了！还得到一场烟花秀：天黑后去金字塔旁边的烟花台放吧 🎆`, `The ${job} obelisk now shines gold! You also earned a fireworks show: after dark, launch it at the Fireworks Stand by the pyramids 🎆`),
+  fwWhere: LL('吉萨', 'Giza'),
+  fwName: LL('吉萨烟花台', 'Giza Fireworks Stand'),
+  welcome: name => LL(`欢迎来到梦想星球 · 埃及，${name}！`, `Welcome to Dream Planet · Egypt, ${name}!`),
+  // getting about: river boats instead of buses, which really sail you along the Nile, the sea and the canal
+  stopSmall: s => LL('游船码头', 'Boat dock'),
+  stopName: s => LL(`${s.name}码头`, `${s.name} Dock`),
+  stopSub: s => LL('坐船去别处', 'Sail somewhere new'),
+  ride: LL('坐船', 'Sail'),
+  rideFrom: s => LL(`你在「${s.name}」码头。要去哪里？`, `You are at ${s.name} dock. Where to?`),
+  rideH: LL('坐船去哪里？', 'Where shall the boat go?'),
+  rideNote: LL('去大多数码头，船会沿着河、海和运河真的开过去；按住屏幕或空格键，船会开得更快。', 'To most docks the boat really sails you there along the river, the sea and the canal. Hold the screen or Space to go faster.'),
+  boarding: s => LL(`上船啦，出发去${s.name}……`, `All aboard for ${s.name}…`),
+  arrived: s => LL(`靠岸啦：${s.name}。附近有 ${s.near}。`, `We have landed at ${s.name}. Nearby: ${s.near}.`),
+  fwStart: n => LL(`第 ${n} 场烟花表演开始啦！看金字塔的上空 🎆`, `Fireworks show no. ${n} is starting! Watch the sky over the pyramids 🎆`),
+  // the help page's lines about getting about and the door
+  howE: LL('<kbd>E</kbd> 或 <kbd>回车</kbd><span>走进附近的职业中心，或在码头坐船</span>', '<kbd>E</kbd> or <kbd>Enter</kbd><span>Walk into a career centre nearby, or board a boat at a dock</span>'),
+  howGo: LL('<kbd>进去看看</kbd> 按钮<span>走到职业中心门口或游船码头后出现</span>', '<kbd>Go inside</kbd> button<span>Shows up at a career centre door or a boat dock</span>'),
+  howDoor: LL('<kbd>任意门</kbd> 金字塔旁边<span>打开它回新加坡星球，或者看看还在建造中的别的星球</span>', '<kbd>Wonder Door</kbd> beside the pyramids<span>Open it to go back to the Singapore planet, or peek at the planets still being built</span>'),
+  aria: LL('梦想星球：用 WASD 或方向键行走，靠近职业中心或游船码头按 E', 'Dream Planet: walk with WASD or the arrow keys, press E near a career centre or a boat dock'),
+  help: LL('这颗星球照着埃及设计，<b>尼罗河</b>绕着整个星球流。你从<b>北极</b>的<b>吉萨金字塔</b>旁边出发；顺着河往上游一直走到<b>南极</b>，就是<b>帝王谷</b>。河两岸是宽宽的绿洲，长满田野和椰枣树，再往外是一望无际的<b>沙漠</b>，沙漠里藏着一片片小<b>绿洲</b>，还有<b>骆驼队</b>慢慢走过。从金字塔往下游，尼罗河分成两条支流穿过<b>三角洲</b>，流进<b>地中海</b>；过了帝王谷再往上游，是<b>阿斯旺</b>、阿斯旺高坝和<b>纳赛尔湖</b>。河的东边有<b>红海</b>和<b>苏伊士运河</b>，西边有<b>白沙漠</b>、<b>锡瓦绿洲</b>和起伏的<b>大沙海</b>。八个职业中心都能走进去：大埃及博物馆的<b>文物修复师</b>、苏伊士运河引航站的<b>运河引航员</b>、亚历山大图书馆的<b>埃及学家</b>、锡瓦绿洲农场的<b>农业工程师</b>、尼罗河动物医院的<b>兽医</b>、帝王谷的<b>考古学家</b>、红海海洋研究站的<b>海洋生物学家</b>和本班太阳能公园的<b>太阳能工程师</b>。读完<b>知识展板</b>、和同事们聊过天，就能参加<b>职业测试</b>；通过后去前三个<b>岗位</b>上班，拿到<b>结业证书</b>，就能点亮<b>方尖碑广场</b>上一座方尖碑的金顶；结业后还能当<b>主管</b>。走近狮身人面像、卡纳克神庙等 16 个<b>地标</b>就能打卡；走累了，就到<b>游船码头</b>坐船：船会沿着尼罗河、地中海和运河真的开过去，一路看风景；按住屏幕或空格键，船会开得更快。过河要走<b>桥</b>，阿斯旺高坝上也能走。每完成一个职业，就能在晚上到金字塔旁边的<b>烟花台</b>放一场烟花。起点旁边有一扇<b>任意门</b>，打开它就能回<b>新加坡星球</b>。',
+    'This planet is modelled on Egypt, and the <b>River Nile</b> runs right round it. You start beside the <b>Pyramids of Giza</b> at the <b>North Pole</b>; follow the river upstream all the way to the <b>South Pole</b> and you reach the <b>Valley of the Kings</b>. Wide green strips of fields and date palms line both banks, and beyond them the <b>desert</b> goes on and on, with little <b>oases</b> hidden in it and <b>camel caravans</b> plodding across. Downstream from the pyramids the Nile splits into two branches across its <b>delta</b> and flows into the <b>Mediterranean Sea</b>; upstream past the Valley of the Kings come <b>Aswan</b>, the Aswan High Dam and <b>Lake Nasser</b>. East of the river are the <b>Red Sea</b> and the <b>Suez Canal</b>; to the west, the <b>White Desert</b>, <b>Siwa Oasis</b> and the rolling dunes of the <b>Great Sand Sea</b>. You can walk into all eight career centres: the <b>Conservator</b> at the Grand Egyptian Museum, the <b>Canal Pilot</b> at the Suez Canal Pilot Station, the <b>Egyptologist</b> at the Bibliotheca Alexandrina, the <b>Agricultural Engineer</b> at the Siwa Oasis Farm, the <b>Vet</b> at the Nile Animal Hospital, the <b>Archaeologist</b> in the Valley of the Kings, the <b>Marine Biologist</b> at the Red Sea Marine Station and the <b>Solar Engineer</b> at Benban Solar Park. Read the <b>info boards</b> and chat with your colleagues, then take the <b>career test</b>. Pass it, work at the first three <b>work stations</b> and get your <b>graduation certificate</b> to light the gold tip of an obelisk on <b>Obelisk Plaza</b>. After you graduate you can even be the <b>supervisor</b>. Walk up to the Sphinx, Karnak Temple and the other 14 <b>landmarks</b> to check in. Tired of walking? Board a boat at a <b>boat dock</b>: it really sails you there along the Nile, the sea and the canal, so you can enjoy the view. Hold the screen or Space to go faster. Cross the river on a <b>bridge</b>, or walk over the Aswan High Dam. Every career you finish earns you a fireworks show: at night, go to the <b>Fireworks Stand</b> by the pyramids. Beside the start stands the <b>Wonder Door</b>: open it to travel back to the <b>Singapore</b> planet.'),
+} : {
+  where: LL('新加坡', 'Singapore'),
+  lights: LL('擎天树灯笼', 'Supertree lanterns'),
+  allLit: LL('擎天树灯笼全部点亮啦！', 'All the Supertree lanterns are lit!'),
+  lightNo: n => LL(`点亮第 ${n} 盏灯笼`, `light lantern no. ${n}`),
+  newLight: LL('梦想树点亮了一盏新灯笼', 'A new lantern lights up on the Supertree'),
+  litCount: (n, all) => LL(`已点亮 ${n} / ${all} 盏灯笼`, `Lanterns lit: ${n} / ${all}`),
+  treeSmall: LL('职业灯笼', 'Career lanterns'),
+  treeName: LL('擎天树', 'Supertree'),
+  lit: job => LL(`擎天树上的「${job}」灯笼亮了！还得到一场烟花秀：天黑后去滨海湾金沙旁边的烟花台放吧 🎆`, `The ${job} lantern on the Supertree is lit! You also earned a fireworks show: after dark, launch it at the Fireworks Stand beside Marina Bay Sands 🎆`),
+  fwWhere: LL('滨海湾', 'Marina Bay'),
+  fwName: LL('滨海湾烟花台', 'Marina Bay Fireworks Stand'),
+  welcome: name => LL(`欢迎来到梦想星球 · 新加坡，${name}！`, `Welcome to Dream Planet · Singapore, ${name}!`),
+  stopSmall: s => `${LL('巴士站', 'Bus stop')} ${s.code}`,
+  stopName: s => LL(`${s.name}巴士站`, `${s.name} Bus Stop`),
+  stopSub: s => LL(`站牌 ${s.code} · 坐车去别处`, `Stop ${s.code} · Ride somewhere new`),
+  ride: LL('坐巴士', 'Take the bus'),
+  rideFrom: s => LL(`你在「${s.name}」巴士站，站牌号码 ${s.code}。要去哪一站？`, `You are at ${s.name} bus stop (stop ${s.code}). Where to?`),
+  rideH: null,
+  boarding: () => LL('嘀！拍卡上车……', 'Beep! Card tapped, all aboard…'),
+  arrived: s => LL(`嘀！到站啦：${s.name}。附近有 ${s.near}。`, `Beep! We have arrived at ${s.name}. Nearby: ${s.near}.`),
+  fwStart: n => LL(`第 ${n} 场烟花表演开始啦！看滨海湾的水面上空 🎆`, `Fireworks show no. ${n} is starting! Watch the sky over Marina Bay 🎆`),
+};
+export { an };

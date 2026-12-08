@@ -146,6 +146,8 @@ export function bake(root, vc = true) {
   (function walk(o) {
     for (const c of o.children) {
       if (c.userData.live) { lives.push(c); continue; }
+      // already merged into vertex colours by an earlier bake: merging it again would lose its colours
+      if (c.isMesh && c.geometry.attributes.aPbr) continue;
       if (c.isMesh && !c.isInstancedMesh && !Array.isArray(c.material)) {
         const v = vc && vcOK(c.material);
         const key = (v ? vcKey(c.material) : c.material.uuid) + (c.castShadow ? '1' : '0');

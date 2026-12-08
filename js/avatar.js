@@ -84,6 +84,10 @@ const G = {
   knob: sph(0.04, 8, 6),
   helmet: new THREE.SphereGeometry(0.47, 26, 9, 0, Math.PI * 2, 0, Math.PI / 2),
   helmetBrim: new THREE.CylinderGeometry(0.58, 0.58, 0.035, 26),
+  // a wrapped cloth turban (folds round a dome) and a wide sun hat with a band, for hot places
+  wrap: torus(0.41, 0.085, Math.PI * 2, 22),
+  sunCrown: new THREE.CylinderGeometry(0.34, 0.42, 0.26, 20),
+  sunBrim: new THREE.CylinderGeometry(0.74, 0.74, 0.025, 30),
   ridge: torus(0.47, 0.04, Math.PI, 14),
   band: torus(0.45, 0.03, Math.PI, 14),
   cup: new THREE.CylinderGeometry(0.12, 0.12, 0.1, 14),
@@ -424,8 +428,9 @@ export function makeCharacter(look = DEFAULT_LOOK) {
   // a furry head for the animal mentors: ears, muzzle and markings to match the course portraits
   function animalHead(head, { kind, fur }) {
     const furM = M(fur, { roughness: 0.8, emissiveIntensity: 0.1 }), inner = M('#f3b2a6', { emissiveIntensity: 0.2 });
-    const snout = { bear: '#e7b48c', panda: '#ffffff', deer: '#f6e3cc', fox: '#fff3e6', dog: light(fur, 0.55), cat: light(fur, 0.6), bunny: light(fur, 0.5) }[kind] || light(fur, 0.5);
-    add(head, G.muzzle, M(snout, { emissiveIntensity: 0.12 }), 0, -0.14, 0.3, { s: [1.2, 0.82, 0.78], noShadow: true });
+    const snout = { bear: '#e7b48c', panda: '#ffffff', deer: '#f6e3cc', fox: '#fff3e6', dog: light(fur, 0.55), cat: light(fur, 0.6), bunny: light(fur, 0.5), camel: '#ecd3ac', turtle: light(fur, 0.35) }[kind] || light(fur, 0.5);
+    // a camel's long, soft muzzle; a turtle's short, flat beak
+    add(head, G.muzzle, M(snout, { emissiveIntensity: 0.12 }), 0, -0.14, 0.3, { s: kind === 'camel' ? [1.4, 0.95, 1.15] : kind === 'turtle' ? [1.3, 0.62, 0.7] : [1.2, 0.82, 0.78], noShadow: true });
     add(head, G.nose, M('#3b2f3f', { roughness: 0.3 }), 0, -0.085, 0.425, { s: [1.7, 1.2, 1.1], noShadow: true });
     const dk = M('#2f2a33');
     for (const s of [-1, 1]) {
@@ -439,6 +444,8 @@ export function makeCharacter(look = DEFAULT_LOOK) {
         const k = kind === 'fox' ? 1.2 : 1;
         add(head, G.pointEar, furM, 0.22 * s, 0.37, -0.02, { rz: -0.38 * s, ry: Math.PI / 4, s: [k, k, k * 0.7] });
         add(head, G.pointEar, kind === 'fox' ? M('#fff3e6') : inner, 0.22 * s, 0.36, 0.03, { rz: -0.38 * s, ry: Math.PI / 4, s: [k * 0.55, k * 0.6, k * 0.3] });
+      } else if (kind === 'camel') {
+        add(head, G.roundEar, furM, 0.37 * s, 0.24, -0.06, { rz: -0.75 * s, s: [0.75, 0.42, 0.45] });
       } else if (kind === 'dog') {
         add(head, G.longEar, M('#8a5a3c'), 0.39 * s, -0.04, 0, { rz: 0.28 * s, s: [1.15, 0.78, 0.6] });
       } else if (kind === 'deer') {
@@ -457,6 +464,8 @@ export function makeCharacter(look = DEFAULT_LOOK) {
       add(e, G.eye, GLOSS('#241c2c'), 0, -0.004, 0.022, { s: [0.5, 0.62, 0.3], noShadow: true });
     }
     if (kind === 'deer') for (const [x, y, z] of [[-0.08, 0.3, 0.24], [0.05, 0.33, 0.22], [0.13, 0.27, 0.27], [-0.16, 0.23, 0.3]]) add(head, G.spot, M('#fff3e3'), x, y, z, { noShadow: true });
+    // a turtle has no ears, but big scales on the top of its head
+    if (kind === 'turtle') for (const [x, y, z, k] of [[0, 0.4, 0.13, 1.5], [-0.17, 0.34, 0.2, 1.1], [0.17, 0.34, 0.2, 1.1], [0, 0.3, 0.3, 0.9]]) add(head, G.spot, M(light(fur, -0.25)), x, y, z, { s: [k, k * 0.6, k], noShadow: true });
   }
 
   function headwear(head, kind, hat = '#2c3e66') {
@@ -486,6 +495,15 @@ export function makeCharacter(look = DEFAULT_LOOK) {
       add(head, G.hat, hm, 0, 0.045, -0.01, { rx: -0.12 });
       add(head, G.brim, hm, 0, 0.12, 0.33, { rx: 0.2, s: [1, 1, 1.12] });
       add(head, G.knob, M(dark(hat, 0.75)), 0, 0.48, -0.06);
+    } else if (kind === 'turban') {
+      const cm = M(hat, { roughness: 0.9 });
+      add(head, G.hat, cm, 0, 0.06, -0.01, { s: [1, 0.92, 1] });
+      add(head, G.wrap, cm, 0, 0.2, -0.01, { rx: Math.PI / 2 - 0.1, s: [1.02, 1.02, 1.3] });
+      add(head, G.wrap, M(dark(hat, 0.9)), 0, 0.3, -0.03, { rx: Math.PI / 2 + 0.25, s: [0.86, 0.86, 1.2] });
+    } else if (kind === 'sunhat') {
+      add(head, G.sunCrown, hm, 0, 0.42, -0.01);
+      add(head, G.sunBrim, hm, 0, 0.3, -0.01);
+      add(head, G.wrap, M(dark(hat, 0.55)), 0, 0.33, -0.01, { rx: Math.PI / 2, s: [0.98, 0.98, 0.7] });
     }
   }
 

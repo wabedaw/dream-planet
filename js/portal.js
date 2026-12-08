@@ -1,10 +1,11 @@
 // The Wonder Door (任意门): a door standing on the grass beside the path where every explorer starts. Open it and you
-// step out into space, where the planets the door can reach float in a ring: Singapore, the planet you are on, and six
-// more that are still being built ("coming soon"). Drag, tap a planet or use the arrow keys to turn the ring.
+// step out into space, where the planets the door can reach float in a ring: Singapore and Egypt, which you can travel
+// between, and five more that are still being built ("coming soon"). Drag, tap a planet or use the arrow keys to turn the ring.
 import * as THREE from './three.js';
 import { P, box, cyl, sph, rod, glowMat, signMat, bake, canvasTex, live } from './builds.js';
 import { mat } from './toon.js';
-import { orient, WONDER } from './world.js';
+import { orient } from './sphere.js';
+import { PLANET, READY } from './planet.js';
 import { LL } from './i18n.js';
 
 const V3 = THREE.Vector3;
@@ -345,12 +346,12 @@ const BUILD = {
 };
 
 const PLANETS = [
-  { id: 'sg', home: true, glow: '#8fe3ff', name: LL('梦想星球 · 新加坡', 'Dream Planet · Singapore'), short: LL('新加坡', 'Singapore'),
+  { id: 'sg', glow: '#8fe3ff', name: LL('梦想星球 · 新加坡', 'Dream Planet · Singapore'), short: LL('新加坡', 'Singapore'),
     sights: [LL('鱼尾狮', 'Merlion'), LL('滨海湾', 'Marina Bay'), LL('8 个职业', '8 careers')],
-    text: LL('你现在就在这颗星球上，8 个职业中心正等着你去体验。', 'You are here! Eight career centres are waiting for you.') },
-  { id: 'eg', glow: '#ffd98a', name: LL('埃及星球', 'Egypt Planet'), short: LL('埃及', 'Egypt'),
-    sights: [LL('金字塔', 'Pyramids'), LL('狮身人面像', 'Sphinx'), LL('尼罗河', 'River Nile')],
-    text: LL('在沙漠里寻找金字塔的秘密，坐小船游尼罗河。', 'Uncover the secrets of the pyramids and sail down the Nile.') },
+    text: LL('花园城市里有 8 个职业中心：机场、医院、小贩中心……都等着你去体验。', 'A garden city with 8 career centres: an airport, a hospital, a hawker centre and more.') },
+  { id: 'eg', glow: '#ffd98a', name: LL('梦想星球 · 埃及', 'Dream Planet · Egypt'), short: LL('埃及', 'Egypt'),
+    sights: [LL('金字塔', 'Pyramids'), LL('尼罗河', 'River Nile'), LL('8 个职业', '8 careers')],
+    text: LL('在帝王谷当考古学家，在红海研究珊瑚，带大船穿过苏伊士运河，在绿洲种椰枣，还能看懂象形文字！', 'Dig in the Valley of the Kings, study Red Sea corals, guide big ships through the Suez Canal, grow dates in an oasis and read hieroglyphs!') },
   { id: 'cn', glow: '#ffb0a0', name: LL('中国星球', 'China Planet'), short: LL('中国', 'China'),
     sights: [LL('长城', 'Great Wall'), LL('大熊猫', 'Giant pandas'), LL('宝塔', 'Pagodas')],
     text: LL('登上长城看风景，到竹林里拜访大熊猫。', 'Walk along the Great Wall and visit pandas in the bamboo forest.') },
@@ -368,6 +369,9 @@ const PLANETS = [
     text: LL('看看像贝壳一样的歌剧院，在红色巨石旁边看日落。', 'See the shell-shaped Opera House and watch the sunset at Uluru.') },
 ];
 const NP = PLANETS.length;
+// the planet you are on, and the ones the door can already take you to
+for (const p of PLANETS) { p.home = p.id === PLANET; p.ready = READY.includes(p.id); }
+const HOME = PLANETS.findIndex(p => p.home);
 
 function buildSpace() {
   const scene = new THREE.Scene();
@@ -439,8 +443,8 @@ function buildUI() {
   document.body.appendChild(el);
   const tags = PLANETS.map((def, i) => {
     const t = document.createElement('button');
-    t.className = 'pt-tag' + (def.home ? ' home' : '');
-    t.innerHTML = `<b>${def.short}</b><small>${def.home ? LL('你在这里', 'You are here') : LL('敬请期待', 'Coming soon')}</small>`;
+    t.className = 'pt-tag' + (def.home ? ' home' : def.ready ? ' ready' : '');
+    t.innerHTML = `<b>${def.short}</b><small>${def.home ? LL('你在这里', 'You are here') : def.ready ? LL('可以去啦', 'Open') : LL('敬请期待', 'Coming soon')}</small>`;
     t.dataset.i = i;
     el.querySelector('#ptTags').appendChild(t);
     return t;
@@ -448,9 +452,9 @@ function buildUI() {
   return { el, tags };
 }
 
-export function createPortal({ scene: world, renderer, sfx, onBack }) {
+export function createPortal({ scene: world, renderer, sfx, onBack, onTravel, door: DOOR }) {
   const door = buildDoor();
-  orient(door.g, WONDER.dir, WONDER.facing, 0);
+  orient(door.g, DOOR.dir, DOOR.facing, 0);
   world.add(door.g);
 
   const space = buildSpace();
@@ -464,12 +468,12 @@ export function createPortal({ scene: world, renderer, sfx, onBack }) {
   function card() {
     const def = PLANETS[wrap(sel)];
     $('#ptCard').innerHTML = `
-      <span class="pt-badge ${def.home ? 'home' : 'soon'}">${def.home ? LL('你在这里', 'You are here') : LL('🚧 建造中 · 敬请期待', '🚧 Being built · Coming soon')}</span>
+      <span class="pt-badge ${def.home ? 'home' : def.ready ? 'ready' : 'soon'}">${def.home ? LL('你在这里', 'You are here') : def.ready ? LL('✨ 可以出发啦', '✨ Ready to visit') : LL('🚧 建造中 · 敬请期待', '🚧 Being built · Coming soon')}</span>
       <h3>${def.name}</h3>
       <ul class="pt-sights">${def.sights.map(s => `<li>${s}</li>`).join('')}</ul>
       <p class="pt-text">${def.text}</p>
       <p class="pt-msg" id="ptMsg"></p>
-      <button class="btn ${def.home ? 'lime' : 'pt-soon'} big" id="ptGo">${def.home ? LL('回到梦想星球', 'Back to Dream Planet') : LL('敬请期待', 'Coming soon')}</button>
+      <button class="btn ${def.home || def.ready ? 'lime' : 'pt-soon'} big" id="ptGo">${def.home ? LL(`回到${def.short}`, `Back to ${def.short}`) : def.ready ? LL(`出发去${def.short}`, `Take me to ${def.short}`) : LL('敬请期待', 'Coming soon')}</button>
       <div class="pt-dots">${PLANETS.map((p, i) => `<i class="${i === wrap(sel) ? 'on' : ''}"></i>`).join('')}</div>`;
     $('#ptGo').addEventListener('click', go);
     ui.tags.forEach((t, i) => t.classList.toggle('sel', i === wrap(sel)));
@@ -479,14 +483,15 @@ export function createPortal({ scene: world, renderer, sfx, onBack }) {
     if (i === sel) return;
     sel = i; sfx.click(); card();
   }
-  // the chosen planet's button: home takes you back; the others are still being built
+  // the chosen planet's button: home takes you back, a ready planet takes you there; the others are still being built
   function go() {
     const def = PLANETS[wrap(sel)];
     if (def.home) { onBack(); return; }
+    if (def.ready) { sfx.good(); onTravel(def); return; }
     sfx.pop();
     bump = 1;
     const m = $('#ptMsg');
-    m.textContent = LL(`${def.short}星球还在建造中，敬请期待！先在梦想星球上多体验几个职业吧。`, `${def.name} is still being built. Coming soon! Meanwhile, try more careers on Dream Planet.`);
+    m.textContent = LL(`${def.short}星球还在建造中，敬请期待！先去新加坡和埃及多体验几个职业吧。`, `${def.name} is still being built. Coming soon! Meanwhile, try more careers in Singapore and Egypt.`);
     m.classList.remove('on'); void m.offsetWidth; m.classList.add('on');
     msgT = 4;
   }
@@ -589,7 +594,7 @@ export function createPortal({ scene: world, renderer, sfx, onBack }) {
   addEventListener('resize', () => { if (active) layout(); });
 
   return {
-    door: WONDER,
+    door: DOOR,
     scene: space.scene,
     camera,
     get active() { return active; },
@@ -598,7 +603,7 @@ export function createPortal({ scene: world, renderer, sfx, onBack }) {
     // step through into space, with the home planet in front
     enter() {
       active = true;
-      sel = 0; at = 0;
+      sel = HOME; at = HOME;
       layout(); card();
       ui.el.classList.remove('hidden');
       $('#ptGo').focus({ preventScroll: true });

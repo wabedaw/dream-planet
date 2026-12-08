@@ -1,6 +1,6 @@
 # 梦想星球 · Dream Planet
 
-一个给小朋友玩的 3D 职业体验小游戏。你在一颗小小的“新加坡星球”上走来走去，走进 8 个职业中心，读展板、和同事聊天、通过导师的测试，然后上岗体验一份工作，收集职业护照上的印章。
+一个给小朋友玩的 3D 职业体验小游戏。你在一颗小小的“新加坡星球”上走来走去，走进 8 个职业中心，读展板、和同事聊天、通过导师的测试，然后上岗体验一份工作，收集职业护照上的印章。穿过任意门，还能去第二颗星球“埃及星球”，体验 8 个埃及特色的职业。
 
 **在线玩：<https://wabedaw.github.io/dream-planet/>**（电脑或平板的浏览器都可以，手机也能玩）
 
@@ -27,7 +27,31 @@
 - 环岛公路、巴士站和巴士，可以坐车去别的地方
 - 白天 / 夜晚切换：晚上路灯、窗户和桥都会亮起来
 - 每完成一个职业，就能在晚上去滨海湾的烟花台放一场烟花
-- 星耀樟宜旁边的任意门：打开它，在星图上看看埃及、中国、美国、法国、日本、澳大利亚等别的星球（建造中，敬请期待）
+- 星耀樟宜旁边的任意门：打开它，在星图上选一颗星球。埃及星球已经可以去了；中国、美国、法国、日本、澳大利亚还在建造中，敬请期待
+
+## 埃及星球
+
+从任意门去，或者在网址后面加 `?planet=eg` 直接打开（`?planet=sg` 回新加坡）。
+
+| 职业 | 地点 |
+| --- | --- |
+| 文物修复师 | 大埃及博物馆 |
+| 运河引航员 | 苏伊士运河引航站 |
+| 埃及学家 | 亚历山大图书馆 |
+| 农业工程师 | 锡瓦绿洲农场 |
+| 兽医 | 尼罗河动物医院 |
+| 考古学家 | 帝王谷 |
+| 海洋生物学家 | 红海海洋研究站 |
+| 太阳能工程师 | 本班太阳能公园 |
+
+- 尼罗河绕着星球流：北极是吉萨的三座大金字塔，南极是帝王谷，中间是长长的尼罗河谷；从金字塔往下游，河在三角洲分成两条支流流进地中海，过了帝王谷再往上游是阿斯旺、高坝和纳赛尔湖
+- 河面很宽，两岸是宽宽的绿洲：田野、椰枣树和泥砖村庄；再往外是沙漠，沙漠里有一片片小绿洲，还有 4 支骆驼队来回走
+- 东边有红海、珊瑚礁和苏伊士运河，西边有白沙漠、锡瓦绿洲、拜哈里耶绿洲和起伏的大沙海
+- 16 个地标：吉萨金字塔、狮身人面像、开罗城堡、开罗塔、汗·哈利利市场、盖贝依城堡、卡纳克神庙、门农巨像、菲莱神庙、努比亚村、阿斯旺高坝、阿布辛拜勒神庙、白沙漠、锡瓦绿洲、红海珊瑚礁、苏伊士运河
+- 10 个游船码头（吉萨、开罗、亚历山大、苏伊士运河、明亚、卢克索、帝王谷、阿斯旺、阿布辛拜勒、红海）：上船后，船会沿着尼罗河、地中海和运河真的开到目的地，按住屏幕或空格键开得更快，按 Esc 直接到岸；过河走桥，阿斯旺高坝上也能走
+- 河上有帆船和游轮，运河里有货轮，卢克索上空有热气球，金字塔旁边和沙漠里有骆驼队
+- 每完成一个职业，方尖碑广场上就有一座方尖碑的金顶亮起来；晚上可以去金字塔旁边的烟花台放烟花
+- 起点旁边的任意门可以回新加坡星球
 
 ## 怎么玩
 
@@ -64,16 +88,19 @@ python3 -m http.server 8000
 - `js/night.js`、`js/fireworks.js`、`js/otters.js`：夜晚、烟花秀、水獭
 - `js/data.js`：职业、地标和知识内容
 - `js/portal.js`：任意门和星图
+- `js/planet.js`、`js/planet-text.js`：现在玩的是哪颗星球，以及随星球变化的文字
+- `js/sphere.js`、`js/terrain.js`：两颗星球共用的球面坐标和地形工具
+- `js/egypt/`：埃及星球（`layout.js` 地图、`world.js` 地形和摆放、`ancient.js` 古迹、`town.js` 城镇和前 4 座职业大楼、`centres.js` 后 4 座职业大楼、`props.js` 帆船、游船、骆驼等、`data.js` 地标和人物、`careers/` 8 个职业）
 - `js/i18n.js`、`js/people/en/`、`docs/glossary-en.md`：英文版（语言切换、英文人物对话、英文词表）
 - `docs/职业设计分析.md`：设计思路和每次更新的记录
 
 ## 说明
 
-游戏里的建筑参照新加坡的真实地标和公共场所设计，但没有使用任何公司、品牌的名字或标志。所有题目、对话和美术都是原创的。
+游戏里的建筑参照新加坡和埃及的真实地标和公共场所设计，但没有使用任何公司、品牌的名字或标志。所有题目、对话和美术都是原创的。
 
 ## English
 
-Dream Planet is a 3D career adventure for children. Walk around a little Singapore planet, step into 8 career centres, read the info boards, chat with colleagues, pass the mentor's test and try out each job's work stations. The Wonder Door beside Jewel Changi opens a star map of other planets that are still being built.
+Dream Planet is a 3D career adventure for children. Walk around a little Singapore planet, step into 8 career centres, read the info boards, chat with colleagues, pass the mentor's test and try out each job's work stations. The Wonder Door beside Jewel Changi opens a star map of other planets. The Egypt planet is ready: start by the pyramids at the North Pole, take a river boat up the Nile to the Valley of the Kings at the South Pole, check in at the pyramids, Karnak and Abu Simbel, and try 8 Egyptian careers (Conservator, Canal Pilot, Egyptologist, Agricultural Engineer, Vet, Archaeologist, Marine Biologist and Solar Engineer). Open it directly with `?planet=eg`. The other planets are still being built.
 
 **Play online: <https://wabedaw.github.io/dream-planet/>** (English by default; switch to Chinese with the 中文 button or add `?lang=zh` to the address).
 

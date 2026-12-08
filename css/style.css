@@ -178,6 +178,7 @@ legend { font-weight: 700; font-size: 14px; color: var(--ink); padding: 0; float
 
 #joystick { display: none; position: absolute; left: 22px; bottom: 150px; width: 120px; height: 120px; border-radius: 50%; background: rgba(29, 60, 68, .25); border: 2px solid rgba(255, 255, 255, .6); touch-action: none; backdrop-filter: blur(4px); }
 .touch #joystick { display: block; }
+.touch.riding #joystick { display: none; }
 .touch .keys { display: none; }
 .howto .tc { display: none; }
 .touch .howto .tc { display: flex; }
@@ -1296,6 +1297,7 @@ body.talking #prompt { display: none; }
 .pt-tag b { font: 800 14px/1.2 var(--disp); }
 .pt-tag small { font-size: 11px; color: #ffd98a; }
 .pt-tag.home small { color: var(--lime); }
+.pt-tag.ready small { color: #9ff0c0; }
 .pt-tag:hover { background: rgba(40, 46, 120, .85); }
 .pt-top { position: absolute; top: 18px; left: 0; right: 0; text-align: center; pointer-events: none; padding: 0 70px; }
 .pt-kicker { margin: 0; font: 800 13px/1.4 var(--disp); letter-spacing: .14em; text-transform: uppercase; color: #ffd98a; }
@@ -1311,6 +1313,7 @@ body.talking #prompt { display: none; }
 .pt-badge { display: inline-block; padding: 3px 12px; border-radius: 999px; font-size: 13px; font-weight: 700; }
 .pt-badge.home { background: var(--lime); color: var(--ink); }
 .pt-badge.soon { background: #ffe9b8; color: #7a4d00; }
+.pt-badge.ready { background: #c9f5d9; color: #17603a; }
 .pt-card h3 { margin: 6px 0 4px; font: 900 24px/1.2 var(--disp); }
 .pt-sights { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 6px; padding: 0; list-style: none; }
 .pt-sights li { padding: 2px 10px; border-radius: 999px; background: var(--paper2); font-size: 13px; font-weight: 600; }

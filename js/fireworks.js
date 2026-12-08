@@ -3,7 +3,7 @@
 import * as THREE from './three.js';
 import { LL } from './i18n.js';
 import { P, box, cyl, sph, glowMat, signMat, bake, canvasTex } from './builds.js';
-import { polar, orient, tangentToward } from './world.js';
+import { polar, orient, tangentToward } from './sphere.js';
 
 const DEG = Math.PI / 180;
 const COLORS = ['#ff4d5e', '#ffcf4d', '#5dff8a', '#5db8ff', '#c77dff', '#ff7ac8', '#ffffff', '#59ffe8', '#ff9a3d'];
@@ -36,8 +36,9 @@ export function createFireworks({ scene, renderer, R, world, camera, sfx }) {
   const U = 1 / R;
   const fromSouth = (D, az) => polar(Math.PI - D * U, az * DEG);
   // where things are: the console on the waterfront beside the hotel, three barges out on the bay in front of it
-  const spot = fromSouth(7.85, 62), bayMid = fromSouth(3.3, 35);
-  const barges = [[3.7, 18], [3.2, 35], [3.7, 52]].map(([D, a]) => fromSouth(D, a));
+  // (another planet may put them elsewhere: world.show gives the console's spot, the middle of the show and the barges)
+  const S = world.show || { spot: fromSouth(7.85, 62), mid: fromSouth(3.3, 35), barges: [[3.7, 18], [3.2, 35], [3.7, 52]].map(([D, a]) => fromSouth(D, a)), sign: LL('烟花台', 'Fireworks Stand') };
+  const spot = S.spot, bayMid = S.mid, barges = S.barges;
   const up = bayMid.clone();
   const toBay = tangentToward(spot, bayMid);
   const center = bayMid.clone().multiplyScalar(R + 5.0);
@@ -50,7 +51,7 @@ export function createFireworks({ scene, renderer, R, world, camera, sfx }) {
   const button = P(con, sph(0.13, 16, 10), glowMat('#ff3b3b', 0.6), 0, 0.95, 0.04, { s: [1, 0.55, 1], noShadow: true });
   P(con, box(0.05, 1.1, 0.05), '#2d3b4a', -0.38, 1.35, -0.2);
   P(con, box(0.05, 1.1, 0.05), '#2d3b4a', 0.38, 1.35, -0.2);
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), signMat(LL('烟花台', 'Fireworks Stand'), { bg: '#1f2a52', fg: '#ffd76a', aspect: 2.6, glow: 0.55, double: true }));
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), signMat(S.sign, { bg: '#1f2a52', fg: '#ffd76a', aspect: 2.6, glow: 0.55, double: true }));
   sg.position.set(0, 1.95, -0.2); sg.rotation.y = Math.PI; con.add(sg);   // read from the promenade, behind the console
   orient(con, spot, toBay, 0);
   scene.add(con);

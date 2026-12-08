@@ -704,10 +704,11 @@ export function traffic(k) {
 
 // ---------- bridges over the river ----------
 // The deck runs across the river along z, L long and W wide, and rises in a smooth hump: y = H/2 (1 + cos 2πz/L).
-// Over the water (|z| < UB) it is a thin deck boats pass under; on the banks it is a solid ramp down to the ground.
-const UB = 1.35;
+// Over the water (|z| < UB, 1.35 unless the river is wider) it is a thin deck boats pass under; on the banks it is a
+// solid ramp down to the ground.
+const UB0 = 1.35;
 const hump = (L, H) => z => H / 2 * (1 + Math.cos(2 * Math.PI * z / L));
-function deckGeo(L, W, H, t, top) {
+function deckGeo(L, W, H, t, top, UB) {
   const h = hump(L, H), zs = [];
   for (let i = 0; i <= 44; i++) zs.push(-L / 2 + L * i / 44);
   zs.push(-UB - 0.01, -UB + 0.01, UB - 0.01, UB + 0.01);
@@ -740,10 +741,10 @@ const BR_LOOK = {
   color: { body: '#f2e3c9', top: '#c9b89a', rail: '#e8505b' },
 };
 const RAINBOW = ['#e8505b', '#f9b44a', '#f6dc5a', '#3fbf9f', '#4f86f7', '#9a6ee0'];
-export function riverBridge(L, W, H, style) {
+export function riverBridge(L, W, H, style, UB = UB0) {
   const g = new THREE.Group(), lk = BR_LOOK[style] || BR_LOOK.white, h = hump(L, H);
-  P(g, deckGeo(L, W, H, 0.16, false), lk.body);
-  P(g, deckGeo(L, W - 0.08, H, 0, true), lk.top, 0, 0, 0, { noShadow: true });
+  P(g, deckGeo(L, W, H, 0.16, false, UB), lk.body);
+  P(g, deckGeo(L, W - 0.08, H, 0, true, UB), lk.top, 0, 0, 0, { noShadow: true });
   // railings: posts and two rails that follow the hump
   const RH = 0.62, zEnd = L / 2 - 0.25, nPost = Math.round(zEnd * 2 / 0.42);
   for (const sx of [-1, 1]) {

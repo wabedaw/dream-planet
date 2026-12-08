@@ -137,3 +137,48 @@ Give every person an English form that sounds natural in Singapore:
 医生 → Dr (陈医生 → Dr Tan); 师傅 → Chef / Master (周师傅 → Chef Chew).
 Surnames in Singapore spelling: 林 Lim, 陈 Tan, 黄 Wong, 王 Ong, 郑 Tay, 周 Chew, 郭 Kwek, 李 Lee, 张 Teo.
 Malay and Indian names in their usual spelling (哈山 Hassan, 法蒂玛 Fatimah, 拉维 Ravi, 古玛 Kumar, 努尔 Nur, 西蒂 Siti, 阿兹曼 Azman).
+
+## Egypt planet
+
+The same rules apply. Egyptian place names keep their usual English spelling (Giza, Luxor, Aswan, Siwa, Qaitbay,
+Khan el-Khalili, Abu Simbel). Egyptian people's names in their common English form: 阿里 Ali, 哈桑 Hassan, 莎拉 Sara,
+法蒂玛 Fatma, 优素福 Youssef. The planet-wide words change with the planet:
+
+| 中文 | English |
+| --- | --- |
+| 埃及星球 | the Egypt planet / Dream Planet · Egypt |
+| 方尖碑广场 / 方尖碑金顶 | Obelisk Plaza / obelisk gold tip |
+| 职业方尖碑 | career obelisks |
+| 帆船（三角帆船） | felucca |
+| 游船码头 / 坐船 / 坐船去哪里？ | boat dock / Sail / Where shall the boat go? |
+| 吉萨 / 明亚 / 帝王谷 / 苏伊士运河（码头） | Giza / Minya / Valley of the Kings / Suez Canal (docks) |
+| 吉萨高原 / 沙漠绿洲 / 骆驼队 | Giza Plateau / Desert Oasis / camel caravan |
+| 吉萨烟花台 | Giza Fireworks Stand |
+| 文物修复师 · 大埃及博物馆 | Conservator · Grand Egyptian Museum |
+| 埃及学家 · 亚历山大图书馆 | Egyptologist · Bibliotheca Alexandrina |
+| 考古学家 · 帝王谷 | Archaeologist · Valley of the Kings |
+| 太阳能工程师 · 本班太阳能公园 | Solar Engineer · Benban Solar Park |
+| 猫修复师 / 野兔教授 / 耳廓狐博士 / 瞪羚工程师 | Conservator Cat / Professor Hare / Dr Fennec / Engineer Gazelle |
+| 文物医生 / 解密高手 / 时光侦探 / 阳光捕手 | Treasure Doctor / Code Cracker / Time Detective / Sunshine Catcher |
+| 运河引航员 · 苏伊士运河引航站 | Canal Pilot · Suez Canal Pilot Station |
+| 农业工程师 · 锡瓦绿洲农场 | Agricultural Engineer · Siwa Oasis Farm |
+| 兽医 · 尼罗河动物医院 | Vet · Nile Animal Hospital |
+| 海洋生物学家 · 红海海洋研究站 | Marine Biologist · Red Sea Marine Station |
+| 萨路基船长 / 骆驼工程师 / 埃及猫医生 / 海龟博士 | Captain Saluki / Engineer Camel / Dr Mau / Dr Turtle |
+| 大船向导 / 沙漠绿手指 / 动物守护者 / 海洋守护者 | Ship Guide / Desert Green Thumb / Animal Friend / Ocean Guardian |
+| 引航员 / 引航艇 / 引航梯 / 船队 | pilot / pilot boat / pilot ladder / convoy |
+| 滴灌 / 授粉 / 椰枣 / 盐碱地 | drip irrigation / pollinate / dates / salty soil |
+| 兽医护士 / 蹄铁匠 / 流动诊疗车 | vet nurse / farrier / mobile clinic |
+| 珊瑚白化 / 调查线 / 潜伴 / 安全停留 | coral bleaching / survey line / dive buddy / safety stop |
+| 吉萨金字塔 / 狮身人面像 | Pyramids of Giza / Great Sphinx |
+| 开罗城堡 / 开罗塔 / 汗·哈利利市场 | Cairo Citadel / Cairo Tower / Khan el-Khalili |
+| 盖贝依城堡 | Citadel of Qaitbay |
+| 卡纳克神庙 / 门农巨像 | Karnak Temple / Colossi of Memnon |
+| 菲莱神庙 / 努比亚村 / 阿斯旺高坝 | Philae Temple / Nubian Village / Aswan High Dam |
+| 阿布辛拜勒神庙 | Abu Simbel |
+| 白沙漠 / 锡瓦绿洲 / 拜哈里耶绿洲 / 大沙海 | White Desert / Siwa Oasis / Bahariya Oasis / Great Sand Sea |
+| 红海 / 红海珊瑚礁 / 苏伊士运河 | Red Sea / Red Sea Reef / Suez Canal |
+| 地中海 / 尼罗河 / 尼罗河三角洲 / 尼罗河谷 / 纳赛尔湖 | Mediterranean Sea / River Nile / Nile Delta / Nile Valley / Lake Nasser |
+| 西部沙漠 / 东部沙漠 / 西奈山区 / 底比斯山 / 吉萨高原 | Western Desert / Eastern Desert / Sinai Mountains / Theban Hills / Giza Plateau |
+| 骆驼向导阿里 / 帆船船长哈桑 / 热气球驾驶员莎拉 | Camel Guide Ali / Felucca Captain Hassan / Balloon Pilot Sara |
+| 香料店的法蒂玛 / 椰枣农夫优素福 | Fatma the Spice Seller / Date Farmer Youssef |

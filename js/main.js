@@ -1,8 +1,7 @@
 // Dream Planet — main loop: walking on the planet, camera, HUD and screens.
 import * as THREE from './three.js';
-import { R, buildWorld, polar, orient, tangentToward, NORTH, START, surfaceAt, whereName, heightAt, walkRoute, wet } from './world.js';
 import { makeCharacter, LOOKS, DEFAULT_LOOK } from './avatar.js';
-import { JOBS, SKILLS, SK, NPCS, ICONS } from './data.js';
+import { JOBS, SKILLS, SK, NPCS, ICONS, LANDMARKS } from './data.js';
 import { state, load, save, wipe, bestOf, doneCount, skillValues, topSkill } from './state.js';
 import { createNight } from './night.js';
 import { GLOW } from './toon.js';
@@ -12,6 +11,12 @@ import { openJob, openTest, starRow, rankName } from './games.js';
 import { createInside } from './inside.js';
 import { createPortal } from './portal.js';
 import { LL, EN, setLang } from './i18n.js';
+import { EGYPT, CAME_FROM, setPlanet } from './planet.js';
+import { HOME_TXT as TXT } from './planet-text.js';
+// the planet being played (Singapore or Egypt): its world, and on Egypt its careers' rooms, people and lessons
+const W = await import(EGYPT ? './egypt/world.js' : './world.js');
+const { R, buildWorld, polar, orient, tangentToward, NORTH, START, surfaceAt, whereName, heightAt, walkRoute, wet, WONDER } = W;
+if (EGYPT) await import('./egypt/index.js');
 
 load();
 setSound(state.sound);
@@ -70,7 +75,7 @@ scene.add(fill, fill.target);
 
 const world = buildWorld(scene);
 // the Wonder Door beside the start: open it and step out among the other planets
-const portal = createPortal({ scene, renderer, sfx, onBack: () => leavePortal() });
+const portal = createPortal({ scene, renderer, sfx, onBack: () => leavePortal(), onTravel: def => travelTo(def), door: WONDER });
 // day or night: the switch in the top bar (or N) fades between them
 const night = createNight({ scene, camera, hemi, sun, fill, world, R, explorer: () => P });
 night.set(!!state.night, true);
@@ -88,7 +93,7 @@ scene.add(player.root);
 // ---------- player on the sphere ----------
 // start just outside the plaza, looking up at the Supertree grove
 const P = { pos: START.clone(), fwd: new V3(), speed: 0, target: null, targetSite: null, stuck: 0, route: [], h: 0 };
-P.fwd.copy(tangentToward(P.pos, NORTH));
+P.fwd.copy(tangentToward(P.pos, W.START_LOOK || NORTH));
 const camH = P.fwd.clone();
 const cam = { zoom: 1, pitch: 0, lastDrag: -9 };
 const PLAYER_R = 0.32 / R;
@@ -151,11 +156,11 @@ function moveAlong(dir, dist) {
   return blocked;
 }
 
-function placeOnPlanet(obj, pos, fwd) {
+function placeOnPlanet(obj, pos, fwd, h = heightAt(pos)) {
   const z = tmp3.copy(fwd);
   const x = tmp2.crossVectors(pos, z);
   obj.quaternion.setFromRotationMatrix(_m.makeBasis(x, pos, z));
-  obj.position.copy(pos).multiplyScalar(R + heightAt(pos));
+  obj.position.copy(pos).multiplyScalar(R + h);
 }
 
 // ---------- input ----------
@@ -163,7 +168,8 @@ const keys = new Set();
 const joy = { x: 0, y: 0 };
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input, textarea')) return;
-  if (e.code === 'Escape') { if (portal.active) { leavePortal(); return; } if (mode === 'play' && inside.closeTalk()) return; closeOverlays(); return; }
+  if (e.code === 'Escape') { if (portal.active) { leavePortal(); return; } if (mode === 'ride') { if (document.querySelector('.overlay:not(.hidden)')) closeOverlays(); else endRide(); return; } if (mode === 'play' && inside.closeTalk()) return; closeOverlays(); return; }
+  if (mode === 'ride') { if (['Space', 'Enter', 'KeyE', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); ride.fast = true; } return; }
   if (mode !== 'play') return;
   keys.add(e.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
@@ -172,13 +178,14 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyN') toggleNight();
   if (e.code === 'KeyM') { toggleSound('music'); toast(state.music ? LL('背景音乐：开', 'Music: on') : LL('背景音乐：关', 'Music: off'), 1400); }
 });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('keyup', e => { keys.delete(e.code); if (ride && ['Space', 'Enter', 'KeyE', 'ArrowUp', 'KeyW'].includes(e.code)) ride.fast = false; });
 addEventListener('blur', () => keys.clear());
 
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 let pd = null;
 canvas.addEventListener('pointerdown', e => {
-  if (mode !== 'play' && mode !== 'create') return;
+  if (mode !== 'play' && mode !== 'create' && mode !== 'ride') return;
+  if (mode === 'ride') ride.fast = true;
   pd = { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, id: e.pointerId, drag: false };
   canvas.setPointerCapture(e.pointerId);
 });
@@ -199,12 +206,13 @@ canvas.addEventListener('pointermove', e => {
 const endPointer = e => {
   if (!pd || e.pointerId !== pd.id) return;
   if (!pd.drag && mode === 'play') (inside.active ? inside.pick : pick)(e.clientX, e.clientY);
+  if (ride) ride.fast = false;
   pd = null;
 };
 canvas.addEventListener('pointerup', endPointer);
-canvas.addEventListener('pointercancel', () => { pd = null; });
+canvas.addEventListener('pointercancel', () => { pd = null; if (ride) ride.fast = false; });
 canvas.addEventListener('wheel', e => {
-  if (mode !== 'play') return;
+  if (mode !== 'play' && mode !== 'ride') return;
   e.preventDefault();
   if (inside.active) { inside.zoom(e.deltaY); return; }
   cam.zoom = Math.max(0.5, Math.min(1.45, cam.zoom * (1 + e.deltaY * 0.001)));
@@ -358,7 +366,7 @@ const siteLabels = world.sites.map(s => {
   L.site = s;
   return L;
 });
-const treeLabel = addLabel('tag tree', '', out => out.copy(world.grove).multiplyScalar(R + 11.6), 80);
+const treeLabel = addLabel('tag tree', '', out => out.copy(world.grove).multiplyScalar(R + world.treeTop + 1.2), 80);
 const lmLabels = world.landmarks.flatMap(l => l.spots.map(d => {
   const L = addLabel('tag lm', '', out => out.copy(d).multiplyScalar(R + l.h), 70);
   L.lm = l;
@@ -371,9 +379,9 @@ function refreshLmLabels() {
     L.el.innerHTML = `<i style="--jc:${L.lm.color}">${ICONS.pin}</i><span><small>${got ? LL('已打卡 ✓', 'Checked in ✓') : LL('地标', 'Landmark')}</small><b>${L.lm.name}</b></span>`;
   });
 }
-addLabel('tag bus', `<i style="--jc:#d8455a">${FW_ICON}</i><span><small>${LL('滨海湾', 'Marina Bay')}</small><b>${LL('烟花台', 'Fireworks Stand')}</b></span>`, out => out.copy(fw.spot).multiplyScalar(R + 2.9), 34);
+addLabel('tag bus', `<i style="--jc:#d8455a">${FW_ICON}</i><span><small>${TXT.fwWhere}</small><b>${LL('烟花台', 'Fireworks Stand')}</b></span>`, out => out.copy(fw.spot).multiplyScalar(R + 2.9), 34);
 addLabel('tag bus', `<i style="--jc:#4b4fc4">${DOOR_ICON}</i><span><small>${LL('去别的星球', 'To other planets')}</small><b>${LL('任意门', 'Wonder Door')}</b></span>`, out => out.copy(portal.door.dir).multiplyScalar(R + 4.4), 40);
-world.busStops.forEach(s => addLabel('tag bus', `<i style="--jc:#4fa63a">${ICONS.bus}</i><span><small>${LL('巴士站', 'Bus stop')} ${s.code}</small><b>${s.name}</b></span>`, out => out.copy(s.dir).multiplyScalar(R + 3.4), 34));
+world.busStops.forEach(s => addLabel('tag bus', `<i style="--jc:#4fa63a">${ICONS.bus}</i><span><small>${TXT.stopSmall(s)}</small><b>${s.name}</b></span>`, out => out.copy(s.dir).multiplyScalar(R + 3.4), 34));
 
 // ---------- per-frame updates ----------
 let nearSite = null, nearStop = null, nearFw = false, nearDoor = false;
@@ -478,7 +486,7 @@ function fireworks() {
   P.target = null; P.targetSite = null; P.route = []; world.marker.visible = false;
   P.fwd.copy(fw.toBay); camH.copy(P.fwd);
   sfx.good();
-  toast(LL(`第 ${state.fireworks} 场烟花表演开始啦！看滨海湾的水面上空 🎆`, `Fireworks show no. ${state.fireworks} is starting! Watch the sky over Marina Bay 🎆`), 3000);
+  toast(TXT.fwStart(state.fireworks), 3000);
   fw.start(state.fireworks, () => {
     const more = doneCount() - state.fireworks;
     toast(more > 0 ? LL(`烟花表演结束啦！你还可以再放 ${more} 场。`, `That's the end of the show! You can put on ${more} more.`) : LL('烟花表演结束啦！完成新的职业体验，就能再来放烟花。', "That's the end of the show! Finish a new career to earn another one."), 3400);
@@ -535,7 +543,7 @@ function updateCamera(dt) {
     k = 3;
   } else {
     const z = cam.zoom * (camera.aspect < 1 ? 1.22 : 1);
-    P.h += (heightAt(P.pos) - P.h) * Math.min(1, dt * 8);
+    P.h += ((ride ? ride.h : heightAt(P.pos)) - P.h) * Math.min(1, dt * 8);
     // pull the camera in if a tall building would be in the way
     for (let s = 1; s >= 0.3; s -= 0.1) {
       dPos.copy(P.pos).multiplyScalar(R + P.h + (15.5 * z + cam.pitch) * (0.6 + 0.4 * s)).addScaledVector(camH, -12 * z * s);
@@ -648,8 +656,8 @@ function refreshHUD() {
   $('#qcount').textContent = `${n} / ${JOBS.length}`;
   $('#qdots').innerHTML = JOBS.map(j => `<i class="${bestOf(j.id) ? 'on' : ''}" style="--jc:${j.color}"></i>`).join('');
   const next = JOBS.find(j => !bestOf(j.id));
-  $('#questTitle').textContent = next ? LL(`下一站：${next.place}`, `Next stop: ${next.place}`) : LL('擎天树灯笼全部点亮啦！', 'All the Supertree lanterns are lit!');
-  $('#questText').textContent = next ? LL(`去参加${next.job}培训，拿到结业证书，点亮第 ${n + 1} 盏灯笼。`, `Train as ${an(next.job)}, earn your graduation certificate and light lantern no. ${n + 1}.`) : LL('回去把结业成绩练到「优秀」，或者去打卡地标、找找星星币吧。', 'Go back and aim for “Excellent”, or check in at landmarks and hunt for star coins.');
+  $('#questTitle').textContent = next ? LL(`下一站：${next.place}`, `Next stop: ${next.place}`) : TXT.allLit;
+  $('#questText').textContent = next ? LL(`去参加${next.job}培训，拿到结业证书，${TXT.lightNo(n + 1)}。`, `Train as ${an(next.job)}, earn your graduation certificate and ${TXT.lightNo(n + 1)}.`) : LL('回去把结业成绩练到「优秀」，或者去打卡地标、找找星星币吧。', 'Go back and aim for “Excellent”, or check in at landmarks and hunt for star coins.');
   $('#questGo').classList.toggle('hidden', !next);
   $('#questGo').onclick = () => { sfx.click(); if (next) goTo(world.sites.find(s => s.job.id === next.id)); };
   $('#travel').innerHTML = world.sites.map(s => {
@@ -660,7 +668,7 @@ function refreshHUD() {
     const j = L.site.job, b = bestOf(j.id);
     L.el.innerHTML = `<i style="--jc:${j.color}">${ICONS[j.id]}</i><span><small>${b ? starRow(b) : LL('职业中心', 'Career centre')}</small><b>${j.place}</b></span>`;
   });
-  treeLabel.el.innerHTML = `<i style="--jc:#9b59b6">${ICONS.tree}</i><span><small>${LL('职业灯笼', 'Career lanterns')}</small><b>${LL('擎天树', 'Supertree')} · ${n}/${JOBS.length}</b></span>`;
+  treeLabel.el.innerHTML = `<i style="--jc:#9b59b6">${ICONS.tree}</i><span><small>${TXT.treeSmall}</small><b>${TXT.treeName} · ${n}/${JOBS.length}</b></span>`;
   refreshLmLabels();
   world.setLanterns(id => bestOf(id) > 0);
 }
@@ -721,7 +729,7 @@ function renderPrompt() {
   } else if (nearFw) {
     const left = Math.max(0, doneCount() - (state.fireworks || 0));
     el.style.setProperty('--jc', '#d8455a');
-    $('#promptText').innerHTML = `<i>${FW_ICON}</i><span><b>${LL('滨海湾烟花台', 'Marina Bay Fireworks Stand')}</b><small>${fw.active ? LL('烟花表演中……', 'Show in progress…') : left ? LL(`还可以放 ${left} 场烟花${state.night ? '' : ' · 要在晚上放'}`, `${left} show${left === 1 ? '' : 's'} to launch${state.night ? '' : ' · after dark'}`) : LL('每完成一个职业，就能放一场烟花', 'Each career you finish earns one show')}</small></span>`;
+    $('#promptText').innerHTML = `<i>${FW_ICON}</i><span><b>${TXT.fwName}</b><small>${fw.active ? LL('烟花表演中……', 'Show in progress…') : left ? LL(`还可以放 ${left} 场烟花${state.night ? '' : ' · 要在晚上放'}`, `${left} show${left === 1 ? '' : 's'} to launch${state.night ? '' : ' · after dark'}`) : LL('每完成一个职业，就能放一场烟花', 'Each career you finish earns one show')}</small></span>`;
     $('#promptBtn').innerHTML = LL('放烟花', 'Launch') + ' <kbd>E</kbd>';
   } else if (nearDoor) {
     el.style.setProperty('--jc', '#4b4fc4');
@@ -729,8 +737,8 @@ function renderPrompt() {
     $('#promptBtn').innerHTML = LL('打开', 'Open') + ' <kbd>E</kbd>';
   } else {
     el.style.setProperty('--jc', '#4fa63a');
-    $('#promptText').innerHTML = `<i>${ICONS.bus}</i><span><b>${LL(`${nearStop.name}巴士站`, `${nearStop.name} Bus Stop`)}</b><small>${LL(`站牌 ${nearStop.code} · 坐车去别处`, `Stop ${nearStop.code} · Ride somewhere new`)}</small></span>`;
-    $('#promptBtn').innerHTML = LL('坐巴士', 'Take the bus') + ' <kbd>E</kbd>';
+    $('#promptText').innerHTML = `<i>${ICONS.bus}</i><span><b>${TXT.stopName(nearStop)}</b><small>${TXT.stopSub(nearStop)}</small></span>`;
+    $('#promptBtn').innerHTML = TXT.ride + ' <kbd>E</kbd>';
   }
   el.classList.remove('hidden');
 }
@@ -794,7 +802,7 @@ function runJob(job, opts, after) {
       sfx.close();
       // a newly lit lantern is announced on the way back to work (the finale has its own fanfare)
       if (doneCount() === JOBS.length && !state.found.finale) { state.found.finale = true; save(); showFinale(); }
-      else if (lit) { const j = lit; setTimeout(() => { sfx.lantern(); toast(LL(`擎天树上的「${j.job}」灯笼亮了！还得到一场烟花秀：天黑后去滨海湾金沙旁边的烟花台放吧 🎆`, `The ${j.job} lantern on the Supertree is lit! You also earned a fireworks show: after dark, launch it at the Fireworks Stand beside Marina Bay Sands 🎆`), 4600); }, 350); }
+      else if (lit) { const j = lit; setTimeout(() => { sfx.lantern(); toast(TXT.lit(j.job), 4600); }, 350); }
       if (after) after(res);
     },
     onResult: (j, stars, prev) => { refreshHUD(); if (prev === 0) lit = j; },
@@ -816,10 +824,13 @@ function moveInput() {
 }
 
 // ---------- buses: tap your card, pick a stop, ride round the island ----------
+// (on Egypt the stops are felucca docks, and where the water joins them the river taxi sails you there for real)
+let busFrom = null, ride = null;
 function openBus(stop) {
   if (mode !== 'play') return;
   sfx.pop();
-  $('#busFrom').textContent = LL(`你在「${stop.name}」巴士站，站牌号码 ${stop.code}。要去哪一站？`, `You are at ${stop.name} bus stop (stop ${stop.code}). Where to?`);
+  busFrom = stop;
+  $('#busFrom').textContent = TXT.rideFrom(stop);
   $('#busList').innerHTML = world.busStops.map((s, i) => s === stop ? '' : `<button class="go" data-i="${i}" style="--jc:#4fa63a"><i>${ICONS.bus}</i><span><b>${s.name}</b><small>${s.near}</small></span><em aria-hidden="true">↗</em></button>`).join('');
   openOverlay('#busMenu');
 }
@@ -828,20 +839,77 @@ function rideBus(s) {
   closeOverlays();
   mode = 'menu'; keys.clear(); joy.x = joy.y = 0; P.speed = 0;
   P.target = null; P.targetSite = null; world.marker.visible = false;
+  const path = busFrom && world.boatRoute ? world.boatRoute(busFrom, s) : null;
   sfx.coin();
-  toast(LL('嘀！拍卡上车……', 'Beep! Card tapped, all aboard…'), 1600);
+  toast(TXT.boarding(s), 1600);
   $('#fade').classList.add('on');
-  setTimeout(() => {
-    P.pos.copy(s.arrive);
-    P.fwd.copy(tangentToward(P.pos, NORTH)).negate();
-    camH.copy(P.fwd);
-    snapCam = true;
-    nearStop = null; nearSite = null;
-    mode = 'play';
-    $('#fade').classList.remove('on');
-    sfx.coin();
-    toast(LL(`嘀！到站啦：${s.name}。附近有 ${s.near}。`, `Beep! We have arrived at ${s.name}. Nearby: ${s.near}.`), 3200);
-  }, 950);
+  setTimeout(() => (path ? startRide(path, s) : landAt(s)), 950);
+}
+function landAt(s) {
+  P.pos.copy(s.arrive);
+  if (s.face) P.fwd.copy(s.face); else P.fwd.copy(tangentToward(P.pos, NORTH)).negate();
+  camH.copy(P.fwd);
+  P.h = heightAt(P.pos);
+  snapCam = true;
+  nearStop = null; nearSite = null;
+  mode = 'play';
+  $('#fade').classList.remove('on');
+  sfx.coin();
+  toast(TXT.arrived(s), 3200);
+}
+// the ride: the taxi follows the route at a gentle speed (faster while you hold a key or press on the screen), easing
+// out of the dock and into the next one; the explorer stands in it the whole way
+const rideAt = (r, u, out) => {
+  let i = r.i;
+  while (i < r.S.length - 2 && r.S[i + 1] < u) i++;
+  while (i > 0 && r.S[i] > u) i--;
+  r.i = i;
+  const k = Math.min(1, Math.max(0, (u - r.S[i]) / Math.max(1e-6, r.S[i + 1] - r.S[i])));
+  return out.copy(r.path[i]).lerp(r.path[i + 1], k).normalize();
+};
+function startRide(path, s) {
+  const S = [0];
+  for (let i = 1; i < path.length; i++) S.push(S[i - 1] + Math.acos(Math.min(1, path[i - 1].dot(path[i]))) * R);
+  ride = { path, S, len: S.at(-1), i: 0, u: 0, v: 0, h: 0.09, fast: false, stop: s, boat: world.rideBoat };
+  // most rides take 10 to 25 seconds, however far they go
+  ride.cruise = Math.max(5.5, ride.len / 22);
+  P.pos.copy(path[0]);
+  P.fwd.copy(tangentToward(P.pos, path[Math.min(3, path.length - 1)]));
+  camH.copy(P.fwd);
+  P.h = ride.h; P.speed = 0;
+  snapCam = true;
+  nearStop = null; nearSite = null;
+  ride.boat.visible = true;
+  mode = 'ride';
+  document.body.classList.add('riding');
+  renderPrompt();
+  $('#fade').classList.remove('on');
+  toast(LL('开船啦！按住屏幕或空格键，船会开得更快；按 Esc 直接到岸', 'Off we go! Hold the screen or Space to sail faster; Esc to skip to the dock'), 3600);
+}
+function updateRide(dt) {
+  const r = ride, left = r.len - r.u;
+  const top = r.cruise * (r.fast ? 3 : 1), goal = Math.min(top, 0.8 + r.u * 1.1, 0.5 + left * 0.9);
+  r.v += (goal - r.v) * (1 - Math.exp(-2.5 * dt));
+  r.u = Math.min(r.len, r.u + Math.max(0.3, r.v) * dt);
+  rideAt(r, r.u, P.pos);
+  rideAt(r, Math.min(r.len, r.u + 1.2), tmp);
+  if (left > 0.3) { want.copy(tmp).addScaledVector(P.pos, -tmp.dot(P.pos)).normalize(); P.fwd.lerp(want, 1 - Math.exp(-6 * dt)); }
+  ortho(P.fwd, P.pos);
+  // the camera swings round behind the boat unless you have just turned it yourself
+  if (T - cam.lastDrag > 1.5) { camH.lerp(P.fwd, 1 - Math.exp(-1.6 * dt)); }
+  ortho(camH, P.pos);
+  const bob = Math.sin(T * 2.1) * 0.025;
+  r.h = 0.1 + bob;
+  placeOnPlanet(r.boat, P.pos, P.fwd, 0.03 + bob);
+  updateWhere(dt);
+  if (r.u >= r.len - 0.02) endRide();
+}
+function endRide() {
+  if (!ride || ride.ending) return;
+  ride.ending = true;
+  mode = 'menu';
+  $('#fade').classList.add('on');
+  setTimeout(() => { ride.boat.visible = false; const s = ride.stop; ride = null; document.body.classList.remove('riding'); landAt(s); }, 650);
 }
 
 // ---------- the Wonder Door: it swings open, a flash, and the explorer is out among the planets ----------
@@ -886,6 +954,17 @@ function leavePortal() {
     renderPrompt();
     $('#fade').classList.remove('on');
   }, 420);
+}
+
+// a planet the door can take you to: the page reloads there, and the explorer steps out of that planet's door
+function travelTo(def) {
+  if (portalBusy) return;
+  portalBusy = true;
+  save();
+  $('#ptGo') && ($('#ptGo').disabled = true);
+  toast(LL(`穿过任意门，出发去${def.short}……`, `Through the Wonder Door to ${def.short}…`), 2000);
+  $('#fade').classList.add('on');
+  setTimeout(() => setPlanet(def.id), 650);
 }
 
 // ---------- overlays ----------
@@ -983,7 +1062,7 @@ $('#btnNight').addEventListener('click', toggleNight);
 showNightBtn();
 $('#btnQuickSound').addEventListener('click', () => { const on = !(state.sound || state.music); toggleSound('music', on); toggleSound('sound', on); });
 refreshSound();
-$('#btnLook').addEventListener('click', () => { if (inside.active) return; sfx.click(); startCreator(); });
+$('#btnLook').addEventListener('click', () => { if (inside.active || ride) return; sfx.click(); startCreator(); });
 let resetArmed = 0;
 $('#btnReset').addEventListener('click', e => {
   if (Date.now() - resetArmed < 4000) { wipe(); location.reload(); return; }
@@ -1041,6 +1120,17 @@ function startCreator() {
 }
 
 // ---------- title & start ----------
+// the page's fixed words that belong to the planet (Singapore's are written into index.html)
+if (EGYPT) {
+  $('#titleKick').textContent = TXT.kicker; $('#titleLead').textContent = TXT.lead; $('#brandSub').textContent = TXT.brand;
+  $('#helpPlanet').innerHTML = TXT.help; $('#busH').textContent = TXT.rideH; $('#busMenu .note').textContent = TXT.rideNote;
+  $('#qKick').textContent = TXT.lights; $('#finH').textContent = TXT.allLit;
+  $('#howE').innerHTML = TXT.howE; $('#howGo').innerHTML = TXT.howGo; $('#howDoor').innerHTML = TXT.howDoor;
+  $('#scene').setAttribute('aria-label', TXT.aria);
+}
+// the title page's numbers, counted from the planet's own lists
+[[JOBS.length, '个职业中心', 'career centres'], [JOBS.length * 4, '节职业课', 'career lessons'], [LANDMARKS.length, '个地标', 'landmarks']] // i18n-ok: each pair goes through LL() below
+  .forEach(([n, zh, en], i) => { const li = document.querySelectorAll('#title .facts li')[i]; if (li) li.innerHTML = LL(`<b>${n}</b>${zh}`, `<b>${n}</b>${en}`); });
 function startPlay() {
   $('#title').classList.add('hidden');
   $('#creator').classList.add('hidden');
@@ -1048,7 +1138,7 @@ function startPlay() {
   mode = 'play'; landT = T;
   camH.copy(P.fwd);
   refreshHUD(); renderPrompt();
-  toast(LL(`欢迎来到梦想星球 · 新加坡，${state.name}！`, `Welcome to Dream Planet · Singapore, ${state.name}!`));
+  toast(TXT.welcome(state.name));
   if (!state.found.help) { state.found.help = true; save(); setTimeout(() => openOverlay('#help'), 1500); }
 }
 $('#btnStart').addEventListener('click', () => { initAudio(); sfx.click(); state.look ? startPlay() : startCreator(); });
@@ -1056,7 +1146,7 @@ $('#btnRedo').addEventListener('click', () => { initAudio(); sfx.click(); startC
 if (state.look) {
   $('#btnStart').textContent = LL('继续冒险', 'Continue');
   $('#btnRedo').classList.remove('hidden');
-  $('#titleNote').textContent = LL(`欢迎回来，${state.name}！已点亮 ${doneCount()} / ${JOBS.length} 盏灯笼。`, `Welcome back, ${state.name}! Lanterns lit: ${doneCount()} / ${JOBS.length}.`);
+  $('#titleNote').textContent = LL(`欢迎回来，${state.name}！${TXT.litCount(doneCount(), JOBS.length)}。`, `Welcome back, ${state.name}! ${TXT.litCount(doneCount(), JOBS.length)}.`);
 }
 
 // ---------- loop ----------
@@ -1092,16 +1182,17 @@ function frame() {
     return;
   }
   if (mode === 'play') updatePlayer(dt);
+  else if (mode === 'ride') updateRide(dt);
   else P.speed += (0 - P.speed) * (1 - Math.exp(-10 * dt));
   updateNPCs(dt);
-  world.update(T, dt, mode === 'play' ? P.pos : null);
+  world.update(T, dt, mode === 'play' || mode === 'ride' ? P.pos : null);
   player.animate(dt, P.speed, T, { wave: mode === 'create', onStep: mode === 'play' ? footstep : null });
-  const ms = mode === 'play' ? 'explore' : mode === 'modal' ? 'game' : mode === 'menu' ? 'menu' : 'title';
+  const ms = mode === 'play' || mode === 'ride' ? 'explore' : mode === 'modal' ? 'game' : mode === 'menu' ? (ride ? 'explore' : 'menu') : 'title';
   if (ms !== musicScene) { musicScene = ms; setMusicScene(ms); }
   if (mode === 'create') {
     const x = tmp.crossVectors(P.pos, P.fwd);
     placeOnPlanet(player.root, P.pos, want.copy(P.fwd).multiplyScalar(Math.cos(creatorYaw)).addScaledVector(x, Math.sin(creatorYaw)));
-  } else placeOnPlanet(player.root, P.pos, P.fwd);
+  } else placeOnPlanet(player.root, P.pos, P.fwd, ride ? ride.h : heightAt(P.pos));
   updateCamera(dt);
   world.cull(camera.position);
   updateTreeFade(dt);
@@ -1113,8 +1204,16 @@ function frame() {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-if (location.hash === '#debug') window.__dp = { renderer, world, P, state, inside, scene, camera, cam, fw, night, snap: () => { camH.copy(P.fwd); snapCam = true; }, enter: id => openSite(world.sites.find(s => s.job.id === id)), portal, openPortal, get mode() { return mode; } };
+if (location.hash === '#debug') window.__dp = { W, renderer, world, P, state, inside, scene, camera, cam, fw, night, snap: () => { camH.copy(P.fwd); snapCam = true; }, enter: id => openSite(world.sites.find(s => s.job.id === id)), portal, openPortal, openBus, rideBus, get ride() { return ride; }, get mode() { return mode; } };
 mode = 'title';
 $('#loading').classList.add('hidden');
-$('#title').classList.remove('hidden');
+if (CAME_FROM && state.look) {
+  // just came through the Wonder Door from another planet: step straight out of this planet's door as it closes
+  const d = portal.door;
+  P.pos.copy(d.dir).addScaledVector(d.facing, 2.3 / R).normalize();
+  P.fwd.copy(tangentToward(P.pos, d.dir)).negate();
+  portal.openDoor();
+  setTimeout(() => portal.closeDoor(), 900);
+  startPlay();
+} else $('#title').classList.remove('hidden');
 requestAnimationFrame(frame);

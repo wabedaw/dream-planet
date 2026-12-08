@@ -22,7 +22,8 @@ const twoLines = (s, n) => {
 
 // ---------- textures ----------
 const texCache = new Map();
-function seeded(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+// a small repeatable random sequence; the seed is folded into 1..2^31-2 first, so a negative seed works too
+function seeded(s) { s = ((Math.round(s) % 2147483647) + 2147483647) % 2147483647 || 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 const shade = (c, k) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
 const tint = (c, k) => '#' + new THREE.Color(c).lerp(new THREE.Color('#ffffff'), k).getHexString();
 
@@ -51,6 +52,12 @@ function floorTex(kind, color) {
       x.strokeStyle = lt; x.globalAlpha = 0.6; x.lineWidth = 1.5;
       for (let i = 0; i < 5; i++) { x.beginPath(); let px = r() * w, py = 0; x.moveTo(px, py); while (py < h) { px += (r() - 0.5) * 40; py += 20 + r() * 30; x.lineTo(px, py); } x.stroke(); }
       x.globalAlpha = 1;
+    } else if (kind === 'sand') {
+      // packed sand: speckles and soft ripples (the dig site, desert yards)
+      for (let i = 0; i < 900; i++) { x.fillStyle = [dk, lt, shade(color, 0.8)][i % 3]; x.globalAlpha = 0.35 + r() * 0.35; const s = 1 + r() * 2.5; x.fillRect(r() * w, r() * h, s, s); }
+      x.globalAlpha = 0.25; x.strokeStyle = dk; x.lineWidth = 2;
+      for (let i = 0; i < 6; i++) { x.beginPath(); const y0 = i * h / 6 + r() * 20; x.moveTo(0, y0); for (let k = 1; k <= 8; k++) x.quadraticCurveTo(k * w / 8 - w / 16, y0 + (r() - 0.5) * 14, k * w / 8, y0); x.stroke(); }
+      x.globalAlpha = 1;
     } else if (kind === 'grid') {
       x.strokeStyle = dk; x.lineWidth = 2;
       for (let i = 0; i <= 4; i++) { x.beginPath(); x.moveTo(i * w / 4, 0); x.lineTo(i * w / 4, h); x.moveTo(0, i * h / 4); x.lineTo(w, i * h / 4); x.stroke(); }
@@ -59,7 +66,7 @@ function floorTex(kind, color) {
   texCache.set(key, t);
   return t;
 }
-const TILE = { tile: 2.4, wood: 4, carpet: 3, terrazzo: 4, stone: 5, grid: 2.4 };
+const TILE = { tile: 2.4, wood: 4, carpet: 3, terrazzo: 4, stone: 5, grid: 2.4, sand: 4 };
 export function floorMat(kind, color, w, d) {
   const t = floorTex(kind, color).clone();
   t.needsUpdate = true;
@@ -4360,3 +4367,6 @@ export const MENTOR_LOOKS = {
   hotel: { jacket: '#1f2d4d', outfit: '#ffffff', tie: '#3559b8', pants: '#1f2d4d' },
   curator: { coat: '#a04fc9', outfit: '#f2e6d8', pants: '#4a3f55', hold: 'book' },
 };
+
+// for the careers of other planets (js/egypt/careers/*.play.js), which build their rooms with the same kit
+export { H, FONT, v, seeded, shade, tint, twoLines, SCREEN, artBits, seatPerson };

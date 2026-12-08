@@ -15,17 +15,11 @@ import {
 } from './districts.js';
 import { otterFamily } from './otters.js';
 import { noise3, smooth, detailTexture, groundMaterial, waterMaterial, natureMaterial, lumpy, palmTrunk, PALM_TOP, frondGeo, tuftGeo, blobTexture } from './nature.js';
+import { R, U, AREA, DEG, NORTH, SOUTH, polar, fromSouth, clamp1, ang, azOf, wrapA, tangentToward, orient, spot, rng, randDir } from './sphere.js';
+import { stripGeo, capGeo, mergeStrips, water, edgeAt } from './terrain.js';
+export { R, NORTH, polar, tangentToward, orient };
 
-export const R = 33;
-const U = 1 / R;
-// how much more ground there is than on the first, smaller planet (R 25.5): decor counts grow with it
-const AREA = (R / 25.5) ** 2;
 const V3 = THREE.Vector3;
-const DEG = Math.PI / 180;
-export const NORTH = new V3(0, 1, 0);
-const SOUTH = new V3(0, -1, 0);
-export const polar = (th, ph) => new V3(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
-const fromSouth = (D, az) => polar(Math.PI - D * U, az * DEG);
 export const BUILD_THETA = 1.0, RING = 0.74, SOUTH_SPOKE = 210 * DEG, ROAD_TH = 1.36;
 export const PLAZA = 5.5 * U;
 // the ring road: two lanes each way (ROAD_W either side of its centre line), then a pavement WALK_W wide on each side
@@ -50,36 +44,6 @@ const ringDist = (th, ph) => {
   const r = ringTh(ph), dr = (ringTh(ph + 0.01) - ringTh(ph - 0.01)) / (0.02 * Math.sin(th));
   return Math.abs(th - r) / Math.sqrt(1 + dr * dr);
 };
-const clamp1 = x => Math.max(-1, Math.min(1, x));
-const ang = (a, b) => Math.acos(clamp1(a.dot(b)));
-const azOf = d => Math.atan2(d.z, d.x);
-const wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
-
-export function tangentToward(dir, target) {
-  const t = target.clone().addScaledVector(dir, -target.dot(dir));
-  if (t.lengthSq() < 1e-10) t.set(0, 0, 1).addScaledVector(dir, -dir.z);
-  return t.normalize();
-}
-
-const _m = new THREE.Matrix4(), _x = new V3(), _y = new V3(), _z = new V3();
-export function orient(obj, dir, facing, h = 0) {
-  _y.copy(dir).normalize();
-  _z.copy(facing).addScaledVector(_y, -facing.dot(_y)).normalize();
-  _x.crossVectors(_y, _z);
-  obj.quaternion.setFromRotationMatrix(_m.makeBasis(_x, _y, _z));
-  obj.position.copy(_y).multiplyScalar(R + h);
-}
-
-// a point x units to the side and z units ahead of `c` (facing f), wrapped onto the sphere
-function spot(c, f, x, z) {
-  const side = new V3().crossVectors(c, f).normalize();
-  const t = side.multiplyScalar(x).addScaledVector(f, z);
-  const l = t.length();
-  if (l < 1e-9) return { dir: c.clone(), facing: f.clone() };
-  const rho = l * U;
-  const dir = c.clone().multiplyScalar(Math.cos(rho)).addScaledVector(t.divideScalar(l), Math.sin(rho)).normalize();
-  return { dir, facing: f.clone().addScaledVector(dir, -f.dot(dir)).normalize() };
-}
 
 // the Wonder Door: on the grass right of the path, a little ahead of where every explorer starts, turned to greet them
 export const WONDER = (() => {
@@ -87,15 +51,6 @@ export const WONDER = (() => {
   return { dir, facing: tangentToward(dir, spot(START, f, 0, -4).dir) };
 })();
 
-function rng(seed) {
-  return () => {
-    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-const randDir = rnd => { const z = rnd() * 2 - 1, p = rnd() * Math.PI * 2, s = Math.sqrt(1 - z * z); return new V3(s * Math.cos(p), z, s * Math.sin(p)); };
 
 // ---------- layout ----------
 // the six careers with a training centre of their own, round the ring road (the rest live inside landmarks)
@@ -110,12 +65,6 @@ export const SITES = JOBS.filter(job => !job.at).map((job, i) => {
   return { job, ph, th, dir, facing, r, door, labelH: job.id === 'money' ? 10.2 : job.id === 'coder' ? 8.6 : job.id === 'chef' ? 7.6 : 7.4 };
 });
 
-function water(id, name, dir, r, k1, k2, p) {
-  const t1 = Math.abs(dir.y) > 0.99 ? new V3(1, 0, 0) : tangentToward(dir, NORTH);
-  const t2 = new V3().crossVectors(dir, t1);
-  return { id, name, dir, r: r * U, t1, t2, edge: a => r * U * (1 + k1 * Math.sin(3 * a + p) + k2 * Math.sin(5 * a + 2 * p)) };
-}
-const edgeAt = (W, d) => W.edge(Math.atan2(d.dot(W.t2), d.dot(W.t1)));
 const BAY = water('bay', LL('滨海湾', 'Marina Bay'), SOUTH.clone(), 7.4, 0.05, 0.03, 0.7);
 const MAC = water('mac', LL('麦里芝水库', 'MacRitchie Reservoir'), polar(1.84, 262 * DEG), 4.6, 0.12, 0.06, 1.9);
 const JUR = water('jur', LL('裕廊湖', 'Jurong Lake'), polar(1.95, 165 * DEG), 3.4, 0.1, 0.05, 0.3);
@@ -420,78 +369,6 @@ export function whereName(d) {
   return th < 1.3 ? LL('花园城市', 'Garden City') : th < 2.4 ? LL('城市绿地', 'City Green') : LL('市中心', 'City Centre');
 }
 
-// ---------- ground-hugging strips (road, runway, river, zebra crossing) ----------
-function stripGeo(centers, halfW, lift, { across = 4, vScale = 1, closed = false } = {}) {
-  const pts = closed ? [...centers, centers[0]] : centers;
-  const pos = [], uv = [], idx = [], edge = [];
-  let len = 0;
-  const n = pts.length;
-  for (let i = 0; i < n; i++) {
-    const c = pts[i];
-    const nx = closed ? pts[(i + 1) % (n - 1)] : pts[Math.min(i + 1, n - 1)];
-    const pv = closed ? pts[(i - 1 + n - 1) % (n - 1)] : pts[Math.max(i - 1, 0)];
-    const fwd = new V3().subVectors(nx, pv);
-    fwd.addScaledVector(c, -fwd.dot(c)).normalize();
-    const lat = new V3().crossVectors(c, fwd).normalize();
-    if (i > 0) len += pts[i].distanceTo(pts[i - 1]) * R;
-    for (let j = 0; j <= across; j++) {
-      const a = (j / across * 2 - 1) * halfW;
-      const d = c.clone().multiplyScalar(Math.cos(a)).addScaledVector(lat, Math.sin(a));
-      pos.push(...d.multiplyScalar(R + lift).toArray());
-      uv.push(j / across, len * vScale);
-      edge.push(Math.abs(j / across * 2 - 1));
-    }
-  }
-  for (let i = 0; i < n - 1; i++) for (let j = 0; j < across; j++) {
-    const a = i * (across + 1) + j, b = a + 1, c = a + across + 1, d = c + 1;
-    idx.push(a, c, b, b, c, d);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-// a flat water sheet that follows a lake's wobbly outline
-function capGeo(W, scale, lift, rings = 9, seg = 72) {
-  const pos = [...W.dir.clone().multiplyScalar(R + lift).toArray()], idx = [], edge = [0];
-  for (let k = 1; k <= rings; k++) for (let j = 0; j < seg; j++) {
-    edge.push(k / rings);
-    const a = j / seg * Math.PI * 2, rho = W.edge(a) * scale * k / rings;
-    const t = W.t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(W.t2, Math.sin(a));
-    pos.push(...W.dir.clone().multiplyScalar(Math.cos(rho)).addScaledVector(t, Math.sin(rho)).multiplyScalar(R + lift).toArray());
-  }
-  for (let j = 0; j < seg; j++) idx.push(0, 1 + j, 1 + (j + 1) % seg);
-  for (let k = 1; k < rings; k++) for (let j = 0; j < seg; j++) {
-    const a = 1 + (k - 1) * seg + j, b = 1 + (k - 1) * seg + (j + 1) % seg;
-    idx.push(a, a + seg, b, b, a + seg, b + seg);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('aEdge', new THREE.Float32BufferAttribute(edge, 1));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-function mergeStrips(geos) {
-  const pos = [], uv = [], idx = [];
-  let o = 0;
-  for (const g of geos) {
-    pos.push(...g.attributes.position.array);
-    uv.push(...g.attributes.uv.array);
-    for (const i of g.index.array) idx.push(i + o);
-    o += g.attributes.position.count;
-    g.dispose();
-  }
-  const m = new THREE.BufferGeometry();
-  m.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  m.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  m.setIndex(idx);
-  m.computeVertexNormals();
-  return m;
-}
 // Chinatown's street: grey granite setts with a band of red brick down the middle
 let streetT = null;
 function streetTex() {
