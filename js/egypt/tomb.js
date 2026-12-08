@@ -10,16 +10,11 @@ import * as THREE from '../three.js';
 import { soft } from '../toon.js';
 import { canvasTex } from '../builds.js';
 import { rng } from '../sphere.js';
-import { state, save } from '../state.js';
-import { sfx } from '../audio.js';
 import { LL } from '../i18n.js';
+import { createInterior } from './interior.js';
 
 const V3 = THREE.Vector3, PI = Math.PI;
-const $ = s => document.querySelector(s);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const v = (x, y, z) => new V3(x, y, z);
-const angTo = (a, b) => { let d = (b - a) % (PI * 2); if (d > PI) d -= PI * 2; if (d < -PI) d += PI * 2; return d; };
 const UP = v(0, 1, 0);
 
 // ---------- the plan (metres) ----------
@@ -185,24 +180,20 @@ function orientAlong(obj, a, b) {
   obj.quaternion.setFromRotationMatrix(_m4.makeBasis(x, new V3().crossVectors(d, x), d));
 }
 
-export function createTomb(ctx) {
-  const { camera, player } = ctx;
-  const scene = new THREE.Scene();
+
+// the scene: passages and rooms drawn from the inside, the glass pyramid round them
+function build({ scene, walkOn, fade }) {
   scene.background = sky();
   scene.add(new THREE.HemisphereLight('#fff1d8', '#5a4634', 1.35));
   const key = new THREE.DirectionalLight('#ffe4bd', 1.0);
   key.position.set(70, 140, 50);
   scene.add(key);
-  const torch = new THREE.PointLight('#ffd08f', 26, 18, 1.5);
-  scene.add(torch);
 
   const TEX = { lime: T_LIME(), gran: T_GRAN(), rock: T_ROCK() };
   const TINT = { lime: '#fff4dc', gran: '#ffd2c6', rock: '#f2dcc0' };
   const inner = kind => soft({ map: TEX[kind], color: TINT[kind], side: THREE.BackSide });
   const solid = (kind, color) => soft({ map: TEX[kind], color: color || TINT[kind] });
   const HIDE = new THREE.MeshBasicMaterial({ visible: false, side: THREE.BackSide });
-  const walkOn = [], fades = [];
-  const fade = (mesh, mats) => { fades.push({ mesh, mats, op: 1, box: new THREE.Box3() }); };
 
   // a passage: an open box from a to b (the middle of its floor), w wide and h high, drawn from the inside
   function tube(a, b, w, h, kind, { cap0 = false, cap1 = false, walk = true } = {}) {
@@ -418,382 +409,29 @@ export function createTomb(ctx) {
     const rock = new THREE.Mesh(new THREE.BoxGeometry(660, 46, 660), new THREE.MeshBasicMaterial({ color: '#6d4c32', transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }));
     rock.position.y = -23.05; scene.add(rock);
   }
-
-  scene.updateMatrixWorld(true);
-  for (const it of fades) it.box.setFromObject(it.mesh);
-
-  // ---------- the walking graph: the ways cut into pieces of at most 6 m ----------
-  const nodes = [], zoneOf = [], adj = [];
-  const nodeAt = p => { let i = nodes.findIndex(q => q.distanceTo(p) < 0.05); if (i < 0) { i = nodes.length; nodes.push(p.clone()); adj.push([]); zoneOf.push(null); } return i; };
-  const link = (i, j, zone) => { const L = nodes[i].distanceTo(nodes[j]); adj[i].push([j, L, zone]); adj[j].push([i, L, zone]); if (!zoneOf[i]) zoneOf[i] = zone; if (!zoneOf[j]) zoneOf[j] = zone; };
-  for (const [zone, pts] of WAYS) for (let k = 0; k < pts.length - 1; k++) {
-    const a = pts[k], b = pts[k + 1], n = Math.max(1, Math.ceil(a.distanceTo(b) / 6));
-    let prev = nodeAt(a);
-    for (let s = 1; s <= n; s++) { const c = nodeAt(a.clone().lerp(b, s / n)); link(prev, c, zone); prev = c; }
-  }
-  const EXIT = nodeAt(T0);
-  for (const s of SPOTS) s.node = nodeAt(s.at);
-  const edgeZone = (i, j) => (adj[i].find(e => e[0] === j) || [])[2];
-
-  // ---------- the explorer ----------
-  const me = { a: EXIT, b: adj[EXIT][0][0], t: 0, goal: null, speed: 0, yaw: PI, pos: new V3(), path: null, after: null, dir: v(0, 0, -1) };
-  const beacon = new THREE.Mesh(new THREE.OctahedronGeometry(0.16), new THREE.MeshBasicMaterial({ color: '#e3ef7d' }));
-  beacon.visible = false; scene.add(beacon);
-  // a glowing gem over each place: gold until it has been read
-  const gems = SPOTS.map(s => { const g = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), new THREE.MeshBasicMaterial({ color: '#f2b632' })); g.position.copy(s.at).add(v(0, 1.55, 0)); scene.add(g); return g; });
-  const seen = () => (state.tomb = Array.isArray(state.tomb) ? state.tomb : []);
-  let PS = 1;   // the explorer's scale, set so they stand about 1 m tall (they fit the passages; grown-ups would stoop)
-
-  const posOf = (out = me.pos) => out.copy(nodes[me.a]).lerp(nodes[me.b], me.t);
-  const edgeLen = () => nodes[me.a].distanceTo(nodes[me.b]);
-  // the camera's right and up, for steering by the screen
-  const camR = new V3(), camU = new V3();
-  function screenDir(d) {
-    const sx = d.dot(camR), sy = d.dot(camU), l = Math.hypot(sx, sy);
-    return l < 0.2 ? null : [sx / l, sy / l];
-  }
-  function score(d, ix, iy) { const s = screenDir(d); return s ? s[0] * ix + s[1] * iy : -2; }
-  const _d = new V3();
-  // at node `at` heading on: the next node by the path, or the way that best matches the stick
-  function nextFrom(at, ix, iy) {
-    if (me.path) { while (me.path.length && me.path[0] === at) me.path.shift(); return me.path.length ? me.path[0] : null; }
-    let best = null, bs = 0.35;
-    for (const [j] of adj[at]) {
-      _d.subVectors(nodes[j], nodes[at]).normalize();
-      const s = score(_d, ix, iy) + 0.2 * Math.max(0, _d.dot(me.dir));
-      if (s > bs) { bs = s; best = j; }
-    }
-    return best;
-  }
-  function travel(dist, ix, iy) {
-    for (let guard = 0; dist > 1e-6 && guard < 20; guard++) {
-      const L = edgeLen(), fwd = me.goal === me.b, left = fwd ? (1 - me.t) * L : me.t * L;
-      if (dist < left) { me.t += (fwd ? 1 : -1) * dist / L; return true; }
-      dist -= left; me.t = fwd ? 1 : 0;
-      const at = me.goal, nx = nextFrom(at, ix, iy);
-      if (nx == null) { me.goal = null; return false; }
-      me.a = at; me.b = nx; me.t = 0; me.goal = nx;
-      me.dir.subVectors(nodes[nx], nodes[at]).normalize();
-    }
-    return true;
-  }
-  // shortest way from where the explorer is to node `to`
-  function route(to) {
-    const N = nodes.length, dist = new Array(N).fill(Infinity), prev = new Array(N).fill(-1), done = new Array(N).fill(false);
-    const L = edgeLen();
-    dist[me.a] = me.t * L; dist[me.b] = Math.min(dist[me.b], (1 - me.t) * L);
-    for (;;) {
-      let u = -1;
-      for (let i = 0; i < N; i++) if (!done[i] && dist[i] < Infinity && (u < 0 || dist[i] < dist[u])) u = i;
-      if (u < 0 || u === to) break;
-      done[u] = true;
-      for (const [w, l] of adj[u]) if (dist[u] + l < dist[w]) { dist[w] = dist[u] + l; prev[w] = u; }
-    }
-    if (dist[to] === Infinity) return null;
-    const out = [];
-    for (let u = to; u >= 0; u = prev[u]) out.unshift(u);
-    return out;
-  }
-  function walkTo(node, after = null) {
-    const p = route(node);
-    if (!p) return;
-    me.path = p.slice(); me.after = after;
-    // start along the edge we stand on, towards the path's first node
-    me.goal = p[0] === me.a ? me.a : me.b;
-    me.dir.subVectors(nodes[me.goal], nodes[me.goal === me.a ? me.b : me.a]).normalize();
-    beacon.visible = true; beacon.position.copy(nodes[node]).add(v(0, 1.2, 0));
-    if (node === me.a && me.t < 0.02) arrive();
-  }
-  function arrive() {
-    me.path = null; beacon.visible = false;
-    const f = me.after; me.after = null;
-    if (f) f();
-  }
-
-  // ---------- labels over the places ----------
-  const labelBox = $('#labels'), labels = [];
-  function addLabel(p, cls, html) { const el = document.createElement('div'); el.className = 'lbl in ' + cls; el.style.display = 'none'; el.innerHTML = html; labelBox.appendChild(el); labels.push({ p, el }); return el; }
-  function makeLabels() {
-    for (const l of labels) l.el.remove();
-    labels.length = 0;
-    const got = seen();
-    for (const s of SPOTS) s.label = addLabel(s.at.clone().add(v(0, 1.85, 0)), 'in-board', `<i class="${got.includes(s.id) ? 'ok' : 'new'}">${got.includes(s.id) ? '✓' : '★'}</i><b>${s.name}</b>`);
-    addLabel(nodes[EXIT].clone().add(v(0, 1.8, 0)), 'in-who', `<b>${EXIT_NAME}</b>`);
-    addLabel(gal(24).add(v(0, 24, 0)), 'in-post', `<b>${LL('大空洞？', 'The Big Void?')}</b><small>${LL('2017 年发现', 'found in 2017')}</small>`).dataset.far = 1;
-    addLabel(v(PX, 23.2, 92.7), 'in-post', `<b>${LL('密封走廊', 'Hidden corridor')}</b><small>${LL('2023 年看到', 'seen in 2023')}</small>`).dataset.far = 1;
-    addLabel(v(-60, 1.5, 90), 'in-post', `<b>${LL('地面', 'Ground level')}</b>`).dataset.far = 1;
-  }
-  const _v = new V3();
-  function updateLabels() {
-    const show = active && ctx.mode() === 'play' && !card, far = view.cd > 45;
-    for (const l of labels) {
-      const d = l.p.distanceTo(me.pos);
-      if (!show || (!far && d > (l.el.dataset.far ? 60 : 26))) { l.el.style.display = 'none'; continue; }
-      _v.copy(l.p).project(camera);
-      if (_v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05) { l.el.style.display = 'none'; continue; }
-      l.el.style.display = '';
-      l.el.style.transform = `translate(${((_v.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-_v.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
-    }
-  }
-
-  // ---------- the task card: the nine places ----------
-  const nextSpot = () => SPOTS.find(s => !seen().includes(s.id)) || null;
-  function renderTask() {
-    const got = seen(), cur = SPOTS.indexOf(nextSpot());
-    $('#itPlace').textContent = LL('胡夫金字塔', 'Great Pyramid of Khufu');
-    $('#itCount').textContent = `${SPOTS.filter(s => got.includes(s.id)).length} / ${SPOTS.length}`;
-    $('#itTitle').textContent = cur < 0 ? LL('你找到了金字塔里的全部秘密！', 'You found every secret in the pyramid!') : LL('找出金字塔里的 9 个秘密', 'Find the 9 secrets inside the pyramid');
-    $('#itSteps').innerHTML = SPOTS.map((s, i) => { const d = got.includes(s.id); return `<li class="${d ? 'done' : ''}${i === cur ? ' cur' : ''}"><i>${d ? '✓' : i + 1}</i><span>${s.name}</span><em>${s.h}</em></li>`; }).join('');
-    $('#itGo').textContent = cur < 0 ? LL('带我出去', 'Take me out') : LL('带我去', 'Take me there');
-    $('#itExit').textContent = LL('离开金字塔', 'Leave the pyramid');
-    $('#itMap').textContent = view.map ? LL('回到探险家', 'Back to me') : LL('看全景', 'Whole pyramid');
-    gems.forEach((g, i) => g.material.color.set(got.includes(SPOTS[i].id) ? '#5fbf7f' : '#f2b632'));
-  }
-
-  // ---------- reading a place ----------
-  let card = null;
-  const panel = $('#talk');
-  function openCard(s) {
-    card = s;
-    me.path = null; beacon.visible = false;
-    const got = seen(), first = !got.includes(s.id);
-    if (first) {
-      got.push(s.id); save();
-      ctx.addPoints(3);
-      sfx.discover();
-      s.label.innerHTML = `<i class="ok">✓</i><b>${s.name}</b>`;
-    } else sfx.click();
-    const nx = nextSpot();
-    panel.innerHTML = `<div class="tk-head"><span class="tk-face"><span class="tk-icon" style="--jc:#c8963e">${s.icon}</span></span><span class="tk-who"><small>${s.where}</small><b>${esc(s.name)}</b></span><button class="x" id="tkX" aria-label="${LL('关闭', 'Close')}">×</button></div>`
-      + `<div class="tk-say"><p>${esc(s.text)}${first ? ' <i class="plus">+3</i>' : ''}</p><p class="tk-fact">${esc(s.fact)}</p></div>`
-      + `<div class="tk-opts">${nx ? `<button class="tk-go" id="tkNext">${LL('下一个秘密：', 'Next secret: ')}${esc(nx.name)} ↗</button>` : `<button class="tk-go" id="tkNext">${LL('带我出去 ↗', 'Take me out ↗')}</button>`}</div>`;
-    panel.classList.remove('hidden');
-    document.body.classList.add('talking');
-    $('#tkX').addEventListener('click', () => { sfx.click(); closeTalk(); });
-    $('#tkNext').addEventListener('click', () => { sfx.click(); closeTalk(); goNext(); });
-    renderTask(); ctx.renderPrompt();
-    if (first && !nextSpot()) setTimeout(() => { sfx.win(); ctx.addPoints(10); ctx.toast(LL('太厉害了！你找到了大金字塔里的全部 9 个秘密，成为金字塔小探险家！+10 梦想值', 'Brilliant! You found all 9 secrets of the Great Pyramid: you are a real pyramid explorer! +10 Dream Points'), 6000); }, 900);
-  }
-  function closeTalk() {
-    if (!card) return false;
-    card = null;
-    panel.classList.add('hidden'); panel.innerHTML = '';
-    document.body.classList.remove('talking');
-    ctx.renderPrompt();
-    return true;
-  }
-  function goNext() {
-    const s = nextSpot();
-    if (s) walkTo(s.node, () => openCard(s));
-    else walkTo(EXIT, () => { near = 'exit'; ctx.renderPrompt(); });
-  }
-
-  // ---------- what is near: a place to read, or the way out ----------
-  let near = null;
-  function updateNear() {
-    let n = null;
-    if (me.pos.distanceTo(nodes[EXIT]) < 1.6) n = 'exit';
-    else for (const s of SPOTS) if (me.pos.distanceTo(s.at) < 1.7) n = s;
-    if (n !== near) { near = n; ctx.renderPrompt(); }
-  }
-  function renderPrompt() {
-    const el = $('#prompt');
-    if (!near || card || ctx.mode() !== 'play') { el.classList.add('hidden'); return; }
-    el.style.setProperty('--jc', '#c8963e');
-    if (near === 'exit') {
-      $('#promptText').innerHTML = `<i>🚶</i><span><b>${EXIT_NAME}</b><small>${LL('回到吉萨高原', 'Back out to the Giza Plateau')}</small></span>`;
-      $('#promptBtn').innerHTML = LL('出去', 'Go out') + ' <kbd>E</kbd>';
-    } else {
-      const got = seen().includes(near.id);
-      $('#promptText').innerHTML = `<i>${near.icon}</i><span><b>${esc(near.name)}</b><small>${got ? LL('再读一次', 'Read it again') : LL('这里有一个秘密', 'There is a secret here')}</small></span>`;
-      $('#promptBtn').innerHTML = LL('读一读', 'Read') + ' <kbd>E</kbd>';
-    }
-    el.classList.remove('hidden');
-  }
-  function interact() {
-    if (card) { closeTalk(); return; }
-    if (near === 'exit') { sfx.click(); ctx.requestExit(); } else if (near) openCard(near);
-  }
-
-  // ---------- camera: follows the explorer from the side, or pulls right back to show the whole pyramid ----------
-  const view = { yaw: 0.32, pitch: 0.22, dist: 6.5, map: false, cy: 0.32, cp: 0.22, cd: 6.5, tgt: new V3(), snap: true };
-  const OVER = v(0, 40, 6), OVER_D = 300, HEAD = v(0, 0.75, 0);
-  const _goal = new V3(), _cam = new V3(), ray = new THREE.Ray();
-  // a tall phone screen sees less from side to side: stand a little further back
-  const narrow = () => (camera.aspect < 0.8 ? Math.min(1.5, 0.8 / camera.aspect) : 1);
-  function updateCamera(dt) {
-    const f = card && card.look, k = view.snap ? 1 : 1 - Math.exp(-3.2 * dt);
-    let yaw = view.yaw, pitch = view.pitch, dist = view.dist;
-    if (view.map) { _goal.copy(OVER); dist = Math.max(OVER_D, 128 / (Math.tan(camera.fov * PI / 360) * camera.aspect)); pitch = 0.08; } else if (f) {
-      _goal.copy(f.at); dist = f.dist * narrow(); yaw = f.yaw; pitch = f.pitch;
-      // on a tall phone the card covers the lower half: aim a little low so the place shows above it
-      if (camera.aspect < 0.8) _goal.y -= dist * Math.tan(camera.fov * PI / 360) * 0.22;
-    } else { _goal.copy(me.pos).add(HEAD); dist *= narrow(); }
-    view.tgt.lerp(_goal, k);
-    view.cy += angTo(view.cy, yaw) * k; view.cp += (pitch - view.cp) * k;
-    view.cd = Math.exp(Math.log(view.cd) + (Math.log(dist) - Math.log(view.cd)) * k);
-    view.snap = false;
-    const cp = Math.cos(view.cp);
-    camera.position.set(view.tgt.x + view.cd * cp * Math.cos(view.cy), view.tgt.y + view.cd * Math.sin(view.cp), view.tgt.z + view.cd * cp * Math.sin(view.cy));
-    camera.lookAt(view.tgt);
-    camera.updateMatrixWorld();
-    camR.setFromMatrixColumn(camera.matrixWorld, 0); camU.setFromMatrixColumn(camera.matrixWorld, 1);
-    // anything standing between the camera and the explorer fades away
-    _cam.copy(me.pos).add(HEAD);
-    const dTo = camera.position.distanceTo(_cam);
-    ray.origin.copy(camera.position); ray.direction.subVectors(_cam, camera.position).normalize();
-    for (const it of fades) {
-      const hit = !view.map && !it.box.containsPoint(_cam) && ray.intersectBox(it.box, _goal) && camera.position.distanceTo(_goal) < dTo - 0.4;
-      const want = hit ? 0.16 : 1;
-      if (Math.abs(it.op - want) < 0.01) continue;
-      it.op += (want - it.op) * (1 - Math.exp(-8 * dt));
-      if (Math.abs(it.op - want) < 0.01) it.op = want;
-      for (const m of it.mats) { const tr = it.op < 0.99; if (m.transparent !== tr) { m.transparent = tr; m.depthWrite = !tr; m.needsUpdate = true; } m.opacity = it.op; }
-    }
-  }
-
-  // ---------- each frame ----------
-  let active = false, T = 0, whereT = 0;
-  const stepSurf = 'stone';
-  function update(dt, t, input) {
-    T = t;
-    if (!active) return;
-    const ix = input ? input.x : 0, iy = input ? input.z : 0, mag = Math.min(1, Math.hypot(ix, iy));
-    if (mag > 0.15 && card) closeTalk();
-    let want = 0;
-    if (mag > 0.15) {
-      if (me.path) { me.path = null; me.after = null; beacon.visible = false; }
-      if (view.map) { view.map = false; view.dist = Math.min(view.dist, 9); renderTask(); }
-      const ux = ix / mag, uy = iy / mag, at = me.t <= 1e-3 ? me.a : me.t >= 1 - 1e-3 ? me.b : -1;
-      if (at >= 0) {
-        // standing on a node: any way out of it that runs the way the stick points
-        let best = null, bs = 0.3;
-        for (const [j] of adj[at]) { _d.subVectors(nodes[j], nodes[at]).normalize(); const sc = score(_d, ux, uy) + 0.2 * Math.max(0, _d.dot(me.dir)); if (sc > bs) { bs = sc; best = j; } }
-        if (best != null) { me.a = at; me.b = best; me.t = 0; me.goal = best; me.dir.subVectors(nodes[best], nodes[at]).normalize(); want = 3.4 * mag; } else me.goal = null;
-      } else {
-        // between nodes: on along the passage, or back
-        _d.subVectors(nodes[me.b], nodes[me.a]).normalize();
-        const sF = score(_d, ux, uy), sB = score(_d.negate(), ux, uy);
-        if (Math.max(sF, sB) > 0.3) { me.goal = sF >= sB ? me.b : me.a; me.dir.subVectors(nodes[me.goal], nodes[me.goal === me.b ? me.a : me.b]).normalize(); want = 3.4 * mag; }
-        else me.goal = null;
-      }
-    } else if (me.path && input) {
-      want = 4.4;
-      if (me.goal == null) me.goal = me.b;
-    } else me.goal = me.path ? me.goal : null;
-    me.speed += (want - me.speed) * (1 - Math.exp(-10 * dt));
-    if (me.goal != null && me.speed > 0.02) {
-      const moving = travel(me.speed * dt, mag > 0.15 ? ix / mag : 0, mag > 0.15 ? iy / mag : 0);
-      if (me.path && (!moving || !me.path.length) && me.goal == null) arrive();
-      else if (me.path && !me.path.length && me.goal != null && (me.t <= 0 || me.t >= 1)) arrive();
-      if (!moving && !me.path) me.speed = 0;
-    }
-    posOf();
-    if (me.goal != null && me.speed > 0.05) me.yaw += angTo(me.yaw, Math.atan2(me.dir.x, me.dir.z)) * (1 - Math.exp(-12 * dt));
-    player.root.position.copy(me.pos);
-    player.root.rotation.set(0, me.yaw, 0);
-    player.animate(dt, me.speed * 1.25, T, { onStep: me.speed > 0.5 ? side => ctx.footstep(stepSurf, side) : null });
-    torch.position.copy(me.pos).add(v(0, 1.6, 0));
-    if (beacon.visible) { beacon.rotation.y = T * 2; beacon.position.y += Math.sin(T * 4) * 0.004; }
-    gems.forEach((g, i) => { g.rotation.y = T * 1.6 + i; g.position.y = SPOTS[i].at.y + 1.55 + Math.sin(T * 2.4 + i) * 0.08; });
-    if (ctx.mode() === 'play') updateNear();
-    updateCamera(dt);
-    updateLabels();
-    if ((whereT -= dt) <= 0) {
-      whereT = 0.3;
-      const z = edgeZone(me.a, me.b) || zoneOf[me.a], name = ZONES[z] || ZONES.tunnel;
-      if ($('#whereText').textContent !== name) $('#whereText').textContent = name;
-      const y = Math.round(me.pos.y), hs = y >= 0 ? LL(`离地 ${y} 米`, `${y} m up`) : LL(`地下 ${-y} 米`, `${-y} m underground`);
-      const sm = $('#where small'); if (sm && sm.textContent !== hs) sm.textContent = hs;
-    }
-  }
-
-  // ---------- taps, drags, zoom ----------
-  const rc = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  function pick(cx, cy) {
-    if (card) { closeTalk(); return; }
-    // a place's gem or label close to the tap
-    let best = null, bd = 56;
-    for (const s of SPOTS) {
-      _v.copy(s.at).add(v(0, 1.6, 0)).project(camera);
-      if (_v.z > 1) continue;
-      const d = Math.hypot((_v.x * 0.5 + 0.5) * innerWidth - cx, (-_v.y * 0.5 + 0.5) * innerHeight - cy);
-      if (d < bd) { bd = d; best = s; }
-    }
-    if (best) { sfx.click(); if (view.map) { view.map = false; renderTask(); } walkTo(best.node, () => openCard(best)); return; }
-    if (view.map) return;
-    ndc.set(cx / innerWidth * 2 - 1, -(cy / innerHeight) * 2 + 1);
-    rc.setFromCamera(ndc, camera);
-    const hit = rc.intersectObjects(walkOn, false)[0];
-    if (!hit) return;
-    let bn = -1, bl = 5;
-    nodes.forEach((p, i) => { const l = p.distanceTo(hit.point); if (l < bl) { bl = l; bn = i; } });
-    if (bn >= 0) walkTo(bn, () => { near = null; updateNear(); });
-  }
-  function drag(dx, dy) {
-    view.yaw += dx * 0.006;
-    view.pitch = clamp(view.pitch + dy * 0.004, -0.2, 1.2);
-    if (card) closeTalk();
-  }
-  function zoom(dy) {
-    if (view.map) { if (dy < 0) { view.map = false; view.dist = 30; renderTask(); } return; }
-    view.dist = clamp(view.dist * (1 + dy * 0.001), 3, 46);
-    if (view.dist >= 46 && dy > 0) { view.map = true; renderTask(); }
-  }
-  function toggleMap() { view.map = !view.map; if (!view.map) view.dist = Math.min(view.dist, 9); if (card) closeTalk(); renderTask(); }
-
-  // ---------- coming in and going out ----------
-  let far0 = 500;
-  function enter() {
-    makeLabels();
-    far0 = camera.far; camera.far = 2000; camera.fov = 50; camera.updateProjectionMatrix();
-    // the explorer's size: about 1 m tall, the height of a child, so the 1.2 m passages are just right
-    player.root.scale.setScalar(1);
-    player.root.rotation.set(0, 0, 0); player.root.position.set(0, 0, 0);
-    player.root.updateMatrixWorld(true);
-    const bb = new THREE.Box3().setFromObject(player.root), hgt = bb.max.y - bb.min.y;
-    PS = hgt > 0.2 ? 1.0 / hgt : 0.8;
-    player.root.scale.setScalar(PS);
-    scene.add(player.root);
-    Object.assign(me, { a: EXIT, b: adj[EXIT][0][0], t: 0, goal: null, speed: 0, yaw: PI, path: null, after: null });
-    me.t = 2 / edgeLen();
-    me.dir.set(0, 0, -1);
-    posOf();
-    beacon.visible = false; near = null; card = null;
-    // the visit opens on the whole pyramid, then swoops in to the explorer at the tunnel
-    Object.assign(view, { yaw: 0.32, pitch: 0.22, dist: 6.5, map: false, cy: 0.5, cp: 0.12, cd: OVER_D, snap: false });
-    view.tgt.copy(OVER);
-    active = true;
-    document.body.classList.add('inside', 'tomb');
-    renderTask();
-    updateCamera(0);
-    const first = !seen().length;
-    setTimeout(() => ctx.toast(first
-      ? LL('欢迎来到大金字塔里面！它是 4500 多年前为胡夫法老建造的。找出藏在里面的 9 个秘密吧！左边的“带我去”会带路。', 'Welcome inside the Great Pyramid! It was built for King Khufu more than 4,500 years ago. Find the 9 secrets hidden inside: "Take me there" on the left shows the way.')
-      : LL('欢迎回到大金字塔里面！', 'Welcome back inside the Great Pyramid!'), 5200), 600);
-  }
-  function leave() {
-    closeTalk();
-    active = false;
-    camera.far = far0; camera.updateProjectionMatrix();
-    for (const l of labels) l.el.remove();
-    labels.length = 0;
-    document.body.classList.remove('inside', 'tomb');
-    $('#prompt').classList.add('hidden');
-    $('#itExit').textContent = LL('离开大楼', 'Leave building');
-    const sm = $('#where small'); if (sm) sm.textContent = LL('继续探索', 'Keep exploring');
-  }
-
-  $('#itGo').addEventListener('click', () => { if (active && ctx.mode() === 'play') { sfx.click(); if (view.map) { view.map = false; renderTask(); } goNext(); } });
-  $('#itExit').addEventListener('click', () => { if (active && ctx.mode() === 'play') { sfx.click(); ctx.requestExit(); } });
-  $('#itMap').addEventListener('click', () => { if (active && ctx.mode() === 'play') { sfx.click(); toggleMap(); } });
-
   return {
-    scene, enter, leave, update, interact, pick, drag, zoom, closeTalk, renderPrompt,
-    get active() { return active; },
-    // test hooks
-    __me: me, __view: view, __nodes: nodes, __spots: SPOTS,
-    __go: id => { const s = SPOTS.find(q => q.id === id) || null, n = s ? s.node : EXIT, e = adj[n][0]; Object.assign(me, { a: n, b: e[0], t: 0, goal: null, path: null, speed: 0 }); posOf(); view.snap = true; near = null; },
-    __walk: id => { const s = SPOTS.find(q => q.id === id); walkTo(s.node, () => openCard(s)); },
+    labels: [
+      [gal(24).add(v(0, 24, 0)), 'in-post', `<b>${LL('大空洞？', 'The Big Void?')}</b><small>${LL('2017 年发现', 'found in 2017')}</small>`, true],
+      [v(PX, 23.2, 92.7), 'in-post', `<b>${LL('密封走廊', 'Hidden corridor')}</b><small>${LL('2023 年看到', 'seen in 2023')}</small>`, true],
+      [v(-60, 1.5, 90), 'in-post', `<b>${LL('地面', 'Ground level')}</b>`, true],
+    ],
   };
+}
+
+export function createTomb(ctx) {
+  return createInterior(ctx, {
+    key: 'tomb', color: '#c8963e', ways: WAYS, zones: ZONES, spots: SPOTS, exit: T0, build,
+    place: LL('胡夫金字塔', 'Great Pyramid of Khufu'),
+    goal: LL('找出金字塔里的 9 个秘密', 'Find the 9 secrets inside the pyramid'),
+    done: LL('你找到了金字塔里的全部秘密！', 'You found every secret in the pyramid!'),
+    leave: LL('离开金字塔', 'Leave the pyramid'), map: LL('看全景', 'Whole pyramid'),
+    exitName: EXIT_NAME, exitSub: LL('回到吉萨高原', 'Back out to the Giza Plateau'),
+    welcome: LL('欢迎来到大金字塔里面！它是 4500 多年前为胡夫法老建造的。找出藏在里面的 9 个秘密吧！左边的“带我去”会带路。', 'Welcome inside the Great Pyramid! It was built for King Khufu more than 4,500 years ago. Find the 9 secrets hidden inside: "Take me there" on the left shows the way.'),
+    welcomeBack: LL('欢迎回到大金字塔里面！', 'Welcome back inside the Great Pyramid!'),
+    win: LL('太厉害了！你找到了大金字塔里的全部 9 个秘密，成为金字塔小探险家！+10 梦想值', 'Brilliant! You found all 9 secrets of the Great Pyramid: you are a real pyramid explorer! +10 Dream Points'),
+    start: { dir: v(0, 0, -1), yaw: PI, t: 2 },
+    view: { yaw: 0.32, pitch: 0.22, dist: 6.5 }, swoop: { cy: 0.5, cp: 0.12 },
+    over: v(0, 40, 6), overD: 300, mapFit: 128,
+    sub: p => { const y = Math.round(p.y); return y >= 0 ? LL(`离地 ${y} 米`, `${y} m up`) : LL(`地下 ${-y} 米`, `${-y} m underground`); },
+  });
 }

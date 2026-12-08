@@ -112,19 +112,35 @@ const inside = createInside({
   openTest: (job, items, opts, after) => runTest(job, items, opts, after),
   requestExit: () => leaveBuilding(),
 });
-// on Egypt, the inside of the Great Pyramid: a scene of its own too, entered by the steps on its north face
-const tomb = EGYPT ? (await import('./egypt/tomb.js')).createTomb({
-  camera, player,
-  mode: () => mode,
-  toast: (m, ms) => toast(m, ms),
-  addPoints: n => addPoints(n),
-  renderPrompt: () => renderPrompt(),
-  footstep: (surf, side) => sfx.step(surf, side),
-  requestExit: () => leaveTomb(),
-}) : null;
-// whichever indoor scene is open (a career building or the pyramid), or null outdoors
-const indoor = () => (inside.active ? inside : tomb && tomb.active ? tomb : null);
+// on Egypt, the halls you can walk into, each a scene of its own: the Great Pyramid (by the steps on its north face)
+// and four temples (Karnak, Philae, and at Abu Simbel the Great Temple and Nefertari's)
 const PYR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M10.4 20v-3.6h3.2V20z" fill="#fff"/></svg>';
+const TEMPLE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5 4.6 5h6.2v15.5zM21 20.5 19.4 5h-6.2v15.5z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M9.6 9h4.8v2H9.6z" fill="#fff"/></svg>';
+const HALLS = [];
+if (EGYPT) {
+  const hctx = {
+    camera, player,
+    mode: () => mode,
+    toast: (m, ms) => toast(m, ms),
+    addPoints: n => addPoints(n),
+    renderPrompt: () => renderPrompt(),
+    footstep: (surf, side) => sfx.step(surf, side),
+    requestExit: () => leaveHall(),
+  };
+  const [{ createTomb }, { createTemples }] = await Promise.all([import('./egypt/tomb.js'), import('./egypt/temples.js')]);
+  const T = createTemples(hctx), D = W.TEMPLE_DOORS;
+  const temple = (id, color, lh, name, sub) => ({ id, hall: T[id], door: D[id], r: 1.9, color, icon: TEMPLE_ICON, lh, name, sub, tag: LL(`${name}入口`, `${name} entrance`), out: () => D[id].facing });
+  HALLS.push(
+    { id: 'tomb', hall: createTomb(hctx), door: W.PYRAMID_DOOR, r: 2.2, color: '#c8963e', icon: PYR_ICON, lh: 2.4, name: LL('胡夫金字塔', 'Great Pyramid of Khufu'), sub: LL('走进去，看看里面的通道和墓室', 'Walk in to see its passages and chambers'), tag: LL('大金字塔入口', 'Great Pyramid entrance'), out: () => tangentToward(P.pos, START) },
+    temple('karnak', '#b5833e', 5.6, LL('卡纳克神庙', 'Karnak Temple'), LL('走进塔门、多柱厅和圣船殿', 'Walk through its pylons, great hall and boat shrine')),
+    temple('philae', '#5aa58a', 3.6, LL('菲莱神庙', 'Philae Temple'), LL('走进伊西斯女神的神庙', 'Walk into the temple of the goddess Isis')),
+    temple('abusimbel', '#d08a4a', 6.4, LL('阿布辛拜勒大神庙', 'Great Temple of Abu Simbel'), LL('走进山崖里凿出的神庙', 'Walk into the temple cut into the cliff')),
+    temple('nefertari', '#c97a8a', 4.6, LL('奈菲尔塔利神庙', 'Temple of Nefertari'), LL('走进王后和哈索尔的神庙', 'Walk into the temple of the queen and Hathor')),
+  );
+}
+// whichever indoor scene is open (a career building, the pyramid or a temple), or null outdoors
+const openHallOf = () => HALLS.find(h => h.hall.active) || null;
+const indoor = () => (inside.active ? inside : openHallOf()?.hall || null);
 
 const tmp = new V3(), tmp2 = new V3(), tmp3 = new V3(), right = new V3(), want = new V3();
 const _q = new THREE.Quaternion(), _axis = new V3(), _m = new THREE.Matrix4();
@@ -394,12 +410,12 @@ function refreshLmLabels() {
   });
 }
 addLabel('tag bus', `<i style="--jc:#d8455a">${FW_ICON}</i><span><small>${TXT.fwWhere}</small><b>${LL('烟花台', 'Fireworks Stand')}</b></span>`, out => out.copy(fw.spot).multiplyScalar(R + 2.9), 34);
-if (tomb) addLabel('tag bus', `<i style="--jc:#c8963e">${PYR_ICON}</i><span><small>${LL('可以进去参观', 'Open to visitors')}</small><b>${LL('大金字塔入口', 'Great Pyramid entrance')}</b></span>`, out => out.copy(W.PYRAMID_DOOR.dir).multiplyScalar(R + 2.4), 30);
+for (const h of HALLS) addLabel('tag bus', `<i style="--jc:${h.color}">${h.icon}</i><span><small>${LL('可以进去参观', 'Open to visitors')}</small><b>${h.tag}</b></span>`, out => out.copy(h.door.dir).multiplyScalar(R + h.lh), 30);
 addLabel('tag bus', `<i style="--jc:#4b4fc4">${DOOR_ICON}</i><span><small>${LL('去别的星球', 'To other planets')}</small><b>${LL('任意门', 'Wonder Door')}</b></span>`, out => out.copy(portal.door.dir).multiplyScalar(R + 4.4), 40);
 world.busStops.forEach(s => addLabel('tag bus', `<i style="--jc:#4fa63a">${ICONS.bus}</i><span><small>${TXT.stopSmall(s)}</small><b>${s.name}</b></span>`, out => out.copy(s.dir).multiplyScalar(R + 3.4), 34));
 
 // ---------- per-frame updates ----------
-let nearSite = null, nearStop = null, nearFw = false, nearDoor = false, nearTomb = false;
+let nearSite = null, nearStop = null, nearFw = false, nearDoor = false, nearHall = null;
 function updatePlayer(dt) {
   let ix = joy.x, iz = joy.y;
   if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
@@ -448,8 +464,8 @@ function updatePlayer(dt) {
   if (!ns) for (const s of world.busStops) if (P.pos.dot(s.dir) > Math.cos(2.6 / R)) nb = s;
   const nf = !ns && !nb && P.pos.dot(fw.spot) > Math.cos(2.0 / R);
   const nd = !ns && !nb && !nf && P.pos.dot(portal.door.dir) > Math.cos(2.4 / R);
-  const nt = !ns && !nb && !nf && !nd && !!tomb && P.pos.dot(W.PYRAMID_DOOR.dir) > Math.cos(2.2 / R);
-  if (ns !== nearSite || nb !== nearStop || nf !== nearFw || nd !== nearDoor || nt !== nearTomb) { nearSite = ns; nearStop = nb; nearFw = nf; nearDoor = nd; nearTomb = nt; renderPrompt(); }
+  const nt = ns || nb || nf || nd ? null : HALLS.find(h => P.pos.dot(h.door.dir) > Math.cos(h.r / R)) || null;
+  if (ns !== nearSite || nb !== nearStop || nf !== nearFw || nd !== nearDoor || nt !== nearHall) { nearSite = ns; nearStop = nb; nearFw = nf; nearDoor = nd; nearHall = nt; renderPrompt(); }
   updateWhere(dt);
   // landmark check-ins
   for (const l of world.landmarks) {
@@ -480,7 +496,7 @@ function interact() {
   const ir = indoor();
   if (ir) ir.interact();
   else if (nearSite) openSite(nearSite);
-  else if (nearTomb) openTomb();
+  else if (nearHall) openHall(nearHall);
   else if (nearStop) openBus(nearStop);
   else if (nearFw) fireworks();
   else if (nearDoor) openPortal();
@@ -740,7 +756,7 @@ function updateWhere(dt) {
 function renderPrompt() {
   if (indoor()) return indoor().renderPrompt();
   const el = $('#prompt');
-  if ((!nearSite && !nearStop && !nearFw && !nearDoor && !nearTomb) || mode !== 'play' || (nearFw && fw.active)) { el.classList.add('hidden'); return; }
+  if ((!nearSite && !nearStop && !nearFw && !nearDoor && !nearHall) || mode !== 'play' || (nearFw && fw.active)) { el.classList.add('hidden'); return; }
   if (nearSite) {
     const j = nearSite.job;
     el.style.setProperty('--jc', j.color);
@@ -751,9 +767,9 @@ function renderPrompt() {
     el.style.setProperty('--jc', '#d8455a');
     $('#promptText').innerHTML = `<i>${FW_ICON}</i><span><b>${TXT.fwName}</b><small>${fw.active ? LL('烟花表演中……', 'Show in progress…') : left ? LL(`还可以放 ${left} 场烟花${state.night ? '' : ' · 要在晚上放'}`, `${left} show${left === 1 ? '' : 's'} to launch${state.night ? '' : ' · after dark'}`) : LL('每完成一个职业，就能放一场烟花', 'Each career you finish earns one show')}</small></span>`;
     $('#promptBtn').innerHTML = LL('放烟花', 'Launch') + ' <kbd>E</kbd>';
-  } else if (nearTomb) {
-    el.style.setProperty('--jc', '#c8963e');
-    $('#promptText').innerHTML = `<i>${PYR_ICON}</i><span><b>${LL('胡夫金字塔', 'Great Pyramid of Khufu')}</b><small>${LL('走进去，看看里面的通道和墓室', 'Walk in to see its passages and chambers')}</small></span>`;
+  } else if (nearHall) {
+    el.style.setProperty('--jc', nearHall.color);
+    $('#promptText').innerHTML = `<i>${nearHall.icon}</i><span><b>${nearHall.name}</b><small>${nearHall.sub}</small></span>`;
     $('#promptBtn').innerHTML = LL('进去看看', 'Go inside') + ' <kbd>E</kbd>';
   } else if (nearDoor) {
     el.style.setProperty('--jc', '#4b4fc4');
@@ -812,9 +828,9 @@ function leaveBuilding() {
     $('#fade').classList.remove('on');
   }, 420);
 }
-// the Great Pyramid: in by the steps on its north face and the robbers' tunnel, out the same way
-function openTomb() {
-  if (mode !== 'play' || doorBusy || !tomb) return;
+// the halls (the Great Pyramid, the temples): in by the door, out the same way
+function openHall(h) {
+  if (mode !== 'play' || doorBusy || !h) return;
   doorBusy = true; mode = 'menu';
   keys.clear(); joy.x = joy.y = 0; P.speed = 0;
   P.target = null; P.targetSite = null; P.route = []; world.marker.visible = false;
@@ -823,25 +839,26 @@ function openTomb() {
   $('#fade').classList.add('on');
   setTimeout(() => {
     for (const L of labels) L.el.style.display = 'none';
-    tomb.enter();
+    h.hall.enter();
     mode = 'play'; doorBusy = false;
     renderPrompt();
     $('#fade').classList.remove('on');
   }, 420);
 }
-function leaveTomb() {
-  if (!tomb || !tomb.active || doorBusy) return;
+function leaveHall() {
+  const h = openHallOf();
+  if (!h || doorBusy) return;
   doorBusy = true; mode = 'menu';
   keys.clear(); joy.x = joy.y = 0;
   sfx.close();
   $('#fade').classList.add('on');
   setTimeout(() => {
-    tomb.leave();
+    h.hall.leave();
     player.root.scale.setScalar(PLAYER_S);
     scene.add(player.root);
-    // back at the foot of the steps, looking out across the plateau
-    P.pos.copy(W.PYRAMID_DOOR.dir);
-    P.fwd.copy(tangentToward(P.pos, START));
+    // back outside the door, looking out the way it faces
+    P.pos.copy(h.door.dir);
+    P.fwd.copy(h.out());
     camH.copy(P.fwd); snapCam = true;
     P.speed = 0; P.target = null; P.targetSite = null;
     mode = 'play'; doorBusy = false;
@@ -1266,7 +1283,7 @@ function frame() {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-if (location.hash === '#debug') window.__dp = { W, renderer, world, P, state, inside, scene, camera, cam, fw, night, snap: () => { camH.copy(P.fwd); snapCam = true; }, enter: id => openSite(world.sites.find(s => s.job.id === id)), portal, openPortal, openBus, rideBus, get ride() { return ride; }, get mode() { return mode; }, tomb, openTomb, leaveTomb };
+if (location.hash === '#debug') window.__dp = { W, renderer, world, P, state, inside, scene, camera, cam, fw, night, snap: () => { camH.copy(P.fwd); snapCam = true; }, enter: id => openSite(world.sites.find(s => s.job.id === id)), portal, openPortal, openBus, rideBus, get ride() { return ride; }, get mode() { return mode; }, halls: Object.fromEntries(HALLS.map(h => [h.id, h.hall])), get tomb() { return HALLS[0]?.hall; }, openHall: id => openHall(HALLS.find(h => h.id === id)), leaveHall };
 mode = 'title';
 $('#loading').classList.add('hidden');
 if (CAME_FROM && state.look) {

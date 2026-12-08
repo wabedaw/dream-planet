@@ -19,6 +19,12 @@ export { R, NORTH, polar, tangentToward, orient };
 export const START = LY.START, START_LOOK = LY.START_LOOK, WONDER = LY.WONDER;
 // the way into the Great Pyramid: the steps up to the robbers' tunnel, in the middle of its north face
 export const PYRAMID_DOOR = (() => { const p = LY.PYR[0], f = LY.down(p.dir); return { dir: spot(p.dir, f, 0, p.base / 2 + 1.1).dir, facing: f }; })();
+// the ways into the temples (temples.js): just in front of each one's door, facing out the way the temple faces
+export const TEMPLE_DOORS = (() => {
+  const door = (c, f, x, z) => ({ dir: spot(c, f, x, z).dir, facing: f });
+  const kf = tangentToward(LY.KARNAK, LY.pos(LY.sOf(LY.KARNAK), 0)), pf = tangentToward(LY.PHILAE, LY.pos(LY.PHILAE_S, -12)), af = tangentToward(LY.ABU, LY.LAKE);
+  return { karnak: door(LY.KARNAK, kf, 0, 5.2), philae: door(LY.PHILAE, pf, -0.86, 2.37), abusimbel: door(LY.ABU, af, -1.4, 2.2), nefertari: door(LY.ABU, af, 3.3, 1.4) };
+})();
 
 const V3 = THREE.Vector3;
 const LITE = matchMedia('(pointer: coarse)').matches, LEAF_DETAIL = LITE ? 1 : 2;

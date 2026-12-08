@@ -979,3 +979,7 @@ export function whiteRock(k = 0) {
   g.userData.solid = [[0, 0, base * s]];
   return g;
 }
+
+// for the temple interiors (temples.js): the statue builders and the shared stone materials
+export { statue, seated, frustum, projUV };
+export const STONE = { cliff: CLIFF, relief: RELIEF, wall: WALL, granite: GRANITE, lime: LIME };
