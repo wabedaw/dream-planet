@@ -1,0 +1,2 @@
+// Single place that pins the Three.js version used by every module.
+export * from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';

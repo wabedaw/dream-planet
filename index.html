@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>梦想星球</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700;800&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="scene" aria-label="梦想星球：用 WASD 或方向键行走，靠近职业中心或巴士站按 E"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<div id="loading" class="screen center">
+  <div class="spinner"></div>
+  <p>正在准备梦想星球……</p>
+</div>
+
+<section id="title" class="screen hidden" aria-labelledby="titleH">
+  <div class="title-card">
+    <p class="kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z"/></svg>新加坡 · 职业探索小冒险</p>
+    <h1 id="titleH">梦想星球</h1>
+    <p class="lead">在一颗新加坡小星球上散步：看看鱼尾狮、滨海湾金沙和擎天树，坐巴士环岛，走进八个职业培训中心，像真正的从业者一样上课、练技能，发现你身上闪闪发光的本领。</p>
+    <div class="row">
+      <button class="btn lime big go-arrow" id="btnStart">开始冒险</button>
+      <button class="btn ghost light hidden" id="btnRedo">换个造型</button>
+    </div>
+    <p class="note" id="titleNote">每种职业都可以试一试，不用只选一个。</p>
+    <ul class="facts">
+      <li><b>8</b>个职业中心</li>
+      <li><b>32</b>节职业课</li>
+      <li><b>12</b>个地标</li>
+    </ul>
+  </div>
+  <button class="hb icon snd-quick" id="btnQuickSound" aria-label="关闭声音"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke-width="2" stroke-linecap="round"/><path class="mute" d="M16 9l5 6M21 9l-5 6" fill="none" stroke-width="2" stroke-linecap="round"/></svg></button>
+</section>
+
+<section id="creator" class="screen hidden" aria-labelledby="crH">
+  <div class="cr-turn">
+    <button class="round" id="crLeft" aria-label="向左转">⟲</button>
+    <span>拖动或点按钮，转一转</span>
+    <button class="round" id="crRight" aria-label="向右转">⟳</button>
+  </div>
+  <div class="cr-panel">
+    <h2 id="crH">打造你的探险家</h2>
+    <label class="name">名字<input id="crName" maxlength="12" placeholder="小探险家" autocomplete="off"></label>
+    <div id="crOpts"></div>
+    <div class="row">
+      <button class="btn ghost" id="crRandom">随机一下</button>
+      <button class="btn lime go-arrow" id="crGo">出发，去星球！</button>
+    </div>
+    <p class="note">造型会保存在这台设备上，随时可以再换。</p>
+  </div>
+</section>
+
+<div id="hud" class="hidden">
+  <header class="topbar">
+    <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="12" fill="#e3ef7d"/><path d="M10 17c5 2 9-3 14 0s6 5 6 5" stroke="#1d3c44" stroke-width="2.6" fill="none" stroke-linecap="round"/><ellipse cx="20" cy="20" rx="18.5" ry="6.5" fill="none" stroke="#e3ef7d" stroke-width="2.4" transform="rotate(-20 20 20)"/></svg><b>梦想星球</b><span class="sep" aria-hidden="true"></span><small>新加坡职业探索</small></div>
+    <div class="tools">
+      <span class="pts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg><b id="pts">0</b><small>梦想值</small></span>
+      <button class="hb lime" id="btnPassport">职业护照</button>
+      <button class="hb" id="btnLook">造型</button>
+      <button class="hb icon night-btn" id="btnNight" aria-label="切换到夜晚" title="切换到夜晚（N）"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/><g class="sunI"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.6M12 19.4V22M2 12h2.6M19.4 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8" fill="none" stroke-width="2" stroke-linecap="round"/></g></svg></button>
+      <span class="snd"><button class="hb icon" id="btnSound" aria-label="声音设置" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke-width="2" stroke-linecap="round"/><path class="mute" d="M16 9l5 6M21 9l-5 6" fill="none" stroke-width="2" stroke-linecap="round"/></svg></button><span class="snd-menu hidden" id="soundMenu" role="menu" aria-label="声音设置"><button role="menuitemcheckbox" id="tgMusic" aria-checked="true"><span>背景音乐</span><i aria-hidden="true"></i></button><button role="menuitemcheckbox" id="tgSfx" aria-checked="true"><span>音效</span><i aria-hidden="true"></i></button></span></span>
+      <button class="hb icon" id="btnHelp" aria-label="怎么玩">?</button>
+    </div>
+  </header>
+  <aside class="side">
+    <section class="quest" aria-labelledby="questTitle">
+      <p class="q-kick">擎天树灯笼<b id="qcount">0 / 8</b></p>
+      <h2 id="questTitle"></h2>
+      <p id="questText"></p>
+      <div class="lanterns" id="qdots" aria-hidden="true"></div>
+      <button class="btn lime small go-arrow" id="questGo">带我去</button>
+    </section>
+    <button class="explore" id="explore"><i id="exIcon"></i><span><b id="exTitle"></b><small id="exText"></small></span><em aria-hidden="true">↗</em></button>
+    <section class="intask" id="inTask" aria-labelledby="itTitle">
+      <p class="q-kick"><span id="itPlace"></span><b id="itCount">0 / 4</b></p>
+      <h2 id="itTitle"></h2>
+      <ol class="itsteps" id="itSteps"></ol>
+      <div class="it-row"><button class="btn lime small go-arrow" id="itGo">带我去</button><button class="btn ghost light small" id="itExit">离开大楼</button></div>
+    </section>
+  </aside>
+  <div id="prompt" class="hidden">
+    <span id="promptText"></span>
+    <button class="btn" id="promptBtn">进去看看 <kbd>E</kbd></button>
+  </div>
+  <div id="talk" class="hidden" role="dialog" aria-label="对话"></div>
+  <div class="dock">
+    <div class="dock-row">
+      <p id="where"><span class="dot" aria-hidden="true"></span><b id="whereText">梦想广场</b><small>继续探索</small></p>
+      <p class="keys out-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>走路<kbd>E</kbd>进入<kbd>P</kbd>护照<span>拖动画面转视角</span></p>
+      <p class="keys in-keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>走路<kbd>E</kbd>聊天 · 阅读 · 上岗<kbd>Esc</kbd>关闭对话<span>点人或展板，自动走过去</span></p>
+    </div>
+    <nav id="travel" aria-label="快速前往职业中心"></nav>
+  </div>
+  <div id="joystick" aria-hidden="true"><div class="knob"></div></div>
+</div>
+
+<div id="modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="card">
+    <header><span id="mTitle"></span><button class="x" id="mClose" aria-label="关闭">×</button></header>
+    <div id="mBody"></div>
+  </div>
+</div>
+
+<div id="passport" class="overlay hidden" role="dialog" aria-modal="true" aria-label="职业护照">
+  <div class="sheet wide">
+    <header><h2>职业护照</h2><button class="x" data-close aria-label="关闭">×</button></header>
+    <div id="ppBody"></div>
+  </div>
+</div>
+
+<div id="help" class="overlay hidden" role="dialog" aria-modal="true" aria-label="怎么玩">
+  <div class="sheet">
+    <header><h2>怎么玩</h2><button class="x" data-close aria-label="关闭">×</button></header>
+    <ul class="howto">
+      <li class="kb"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或方向键<span>在星球上走路</span></li>
+      <li class="tc"><kbd>摇杆</kbd> 左下角<span>在星球上走路</span></li>
+      <li><kbd>点击</kbd> 地面或职业中心<span>自动走过去</span></li>
+      <li class="kb"><kbd>拖动</kbd> 画面 · <kbd>滚轮</kbd><span>转动视角 · 拉近拉远</span></li>
+      <li class="tc"><kbd>拖动</kbd> 画面<span>转动视角</span></li>
+      <li class="kb"><kbd>E</kbd> 或 <kbd>回车</kbd><span>走进附近的职业中心，或在巴士站坐车</span></li>
+      <li class="tc"><kbd>进去看看</kbd> 按钮<span>走到职业中心门口或巴士站后出现</span></li>
+      <li><kbd>走进</kbd> 职业中心<span>看知识展板、和每位同事聊天、找导师参加职业测试，然后去各个岗位上班</span></li>
+      <li><kbd>带我去</kbd> 任务卡上<span>在大楼里迷路了？它会带你去下一站</span></li>
+      <li class="kb"><kbd>P</kbd><span>打开职业护照</span></li>
+      <li class="kb"><kbd>M</kbd><span>开关背景音乐</span></li>
+      <li><kbd>🔊</kbd> 右上角<span>分别开关背景音乐和音效</span></li>
+      <li><kbd>🌙</kbd> 右上角 · <kbd class="kb">N</kbd><span>白天和夜晚切换：晚上路灯、窗户和小桥都会亮起来</span></li>
+    </ul>
+    <p>这颗星球照着新加坡设计：北极是<b>樟宜机场和星耀樟宜</b>（跑道也在这里），南极是<b>滨海湾</b>，擎天树在滨海湾金沙后面的花园里，中间有环岛公路、组屋区、雨林和水库。八个职业中心都能走进去（酒店经理和策展人就在滨海湾金沙和滨海艺术中心里）：大楼里有很多不同的工作人员，还有一位动物导师。读完<b>知识展板</b>、和同事们聊过天，就能参加<b>职业测试</b>；通过后去前三个<b>岗位</b>上班，拿到<b>结业证书</b>，就能点亮<b>擎天树</b>上的一盏灯笼；结业后还能当<b>主管</b>。走近鱼尾狮、星耀樟宜等 12 个<b>地标</b>就能打卡；走累了，到路边的<b>巴士站</b>坐车，一下就到星球另一边。新加坡河绕着星球流一圈，要从<b>桥</b>上过河；河边住着一家<b>水獭</b>。每完成一个职业，就能在晚上到滨海湾金沙旁边的<b>烟花台</b>放一场烟花。</p>
+    <p class="note kb">手机和平板：用左下角的摇杆走路，点地面也能自动走过去。</p>
+    <div class="row"><button class="btn" data-close>知道啦</button><button class="btn ghost small" id="btnReset">清空进度，重新开始</button></div>
+  </div>
+</div>
+
+<div id="finale" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="finH">
+  <div id="confetti" aria-hidden="true"></div>
+  <div class="sheet center">
+    <h2 id="finH">擎天树灯笼全部点亮啦！</h2>
+    <p id="finaleText"></p>
+    <button class="btn lime big" data-close>继续探索</button>
+  </div>
+</div>
+
+<div id="busMenu" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="busH">
+  <div class="sheet">
+    <header><h2 id="busH">坐巴士去哪里？</h2><button class="x" data-close aria-label="关闭">×</button></header>
+    <p class="bus-from" id="busFrom"></p>
+    <div class="bus-list" id="busList"></div>
+    <p class="note">上车、下车都记得拍卡哦。</p>
+  </div>
+</div>
+
+<div id="fade" aria-hidden="true"></div>
+<div id="toasts" aria-live="polite"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
