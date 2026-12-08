@@ -113,7 +113,9 @@ export function groundMaterial(tex, { attr = true, color } = {}) {
 }
 
 // ---------- water: ripples, depth colour, shoreline foam, sky sheen ----------
-export function waterMaterial(time) {
+// pal: two more sets of [deep, mid, shallow] colours, { nile, red }, that a sheet mixes in vertex by vertex through
+// its aPal attribute (how much of each), so one sheet can shade from one kind of water into another
+export function waterMaterial(time, pal = null) {
   const m = soft({ color: '#ffffff', roughness: 0.12, metalness: 0.02, transparent: true, depthWrite: false });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, {
@@ -121,11 +123,14 @@ export function waterMaterial(time) {
       uDeep: { value: new THREE.Color('#1b5d78') }, uMid: { value: new THREE.Color('#2a8ba3') },
       uShal: { value: new THREE.Color('#5fc0bb') }, uFoam: { value: new THREE.Color('#f2fbf7') }, uSky: { value: new THREE.Color('#c8e4ec') },
     });
+    const C = (a = '#000') => ({ value: new THREE.Color(a) });
+    if (pal) Object.assign(sh.uniforms, { uDeep2: C(pal.nile[0]), uMid2: C(pal.nile[1]), uShal2: C(pal.nile[2]), uDeep3: C(pal.red[0]), uMid3: C(pal.red[1]), uShal3: C(pal.red[2]) });
+    const P = pal ? '#define WATER_PAL\n' : '';
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aEdge;\nvarying float vEdge;\nvarying vec3 vWP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge;\nvWP = (modelMatrix * vec4(position, 1.0)).xyz;');
+      .replace('#include <common>', `${P}#include <common>\nattribute float aEdge;\nvarying float vEdge;\nvarying vec3 vWP;\n#ifdef WATER_PAL\nattribute vec2 aPal;\nvarying vec2 vPal;\n#endif`)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEdge = aEdge;\nvWP = (modelMatrix * vec4(position, 1.0)).xyz;\n#ifdef WATER_PAL\nvPal = aPal;\n#endif');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\nuniform float uTime;\nuniform vec3 uDeep, uMid, uShal, uFoam, uSky;\nvarying float vEdge;\nvarying vec3 vWP;\n${GLSL_NOISE}`)
+      .replace('#include <common>', `${P}#include <common>\nuniform float uTime;\nuniform vec3 uDeep, uMid, uShal, uFoam, uSky;\nvarying float vEdge;\nvarying vec3 vWP;\n#ifdef WATER_PAL\nuniform vec3 uDeep2, uMid2, uShal2, uDeep3, uMid3, uShal3;\nvarying vec2 vPal;\n#endif\n${GLSL_NOISE}`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       {
         float t = uTime;
@@ -141,8 +146,15 @@ export function waterMaterial(time) {
         normal = normalize(normal - (viewMatrix * vec4(g, 0.0)).xyz * 0.13);
         float e = vEdge;
         float nz = vnoise(vWP * 1.7 + vec3(t * 0.3, t * 0.12, -t * 0.22));
-        vec3 wc = mix(uDeep, uMid, smoothstep(0.1, 0.72, e));
-        wc = mix(wc, uShal, smoothstep(0.74, 0.97, e));
+        vec3 cDeep = uDeep, cMid = uMid, cShal = uShal;
+        #ifdef WATER_PAL
+        float pS = clamp(1.0 - vPal.x - vPal.y, 0.0, 1.0);
+        cDeep = uDeep * pS + uDeep2 * vPal.x + uDeep3 * vPal.y;
+        cMid = uMid * pS + uMid2 * vPal.x + uMid3 * vPal.y;
+        cShal = uShal * pS + uShal2 * vPal.x + uShal3 * vPal.y;
+        #endif
+        vec3 wc = mix(cDeep, cMid, smoothstep(0.1, 0.72, e));
+        wc = mix(wc, cShal, smoothstep(0.74, 0.97, e));
         float foam = smoothstep(0.915, 0.985, e + (nz - 0.5) * 0.08 + 0.014 * sin(t * 1.4 + nz * 6.0));
         diffuseColor.rgb = mix(wc, uFoam, foam * 0.9);
         diffuseColor.a = max(mix(0.9, 0.7, smoothstep(0.78, 1.0, e)), foam * 0.95);
@@ -153,7 +165,7 @@ export function waterMaterial(time) {
       }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'water';
+  m.customProgramCacheKey = () => (pal ? 'water-pal' : 'water');
   return m;
 }
 

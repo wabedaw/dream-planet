@@ -35,11 +35,14 @@ export const pos = (s, west = 0) => sw(s, NILE_C(s) + west);
 export const westOf = d => wOf(d) - NILE_C(sOf(d));
 export const NILE_W = 2.4;       // the river's half-width
 export const APEX_S = -22;       // where it splits into the delta's two branches
-export const DAM_S = 127.5;      // the Aswan High Dam
-// Philae on its island in the river, below the dam; Lake Nasser behind the dam, long from north to south
-export const PHILAE_S = 121.5, ISLAND_R = 3.6;
-export const PHILAE = pos(PHILAE_S, 0);
-export const LAKE = pos(135.5, 0.3), LAKE_NS = 7.5, LAKE_EW = 4;
+export const DAM_S = 129.5;      // the Aswan High Dam
+// below the dam the river opens out into a wide basin, the reservoir where Philae stands on its island (the temple was
+// moved there, block by block, to keep it out of the water); the basin is an oval PHILAE_AS units long and PHILAE_AW
+// wide each side of its middle, which is PHILAE_W units west of the river's
+export const PHILAE_S = 122, PHILAE_W = -0.6, ISLAND_R = 4.6, PHILAE_AS = 5.8, PHILAE_AW = 7.4;
+export const PHILAE = pos(PHILAE_S, PHILAE_W);
+// Lake Nasser behind the dam, long from north to south
+export const LAKE = pos(137.5, 0.3), LAKE_NS = 7.5, LAKE_EW = 4;
 // Abu Simbel's two temples, cut into the cliff on the lake's west shore and looking out over it
 export const ABU = at(LAKE, LAKE_EW + 4.8, 1);
 // the delta: the river's two branches, from the apex out into the sea, as [s, w]
@@ -71,11 +74,16 @@ export const ALEX = coast(12, 9.4);          // the town, behind the library and
 
 // ---------- the Suez Canal, the Red Sea and Sinai, east of the river ----------
 // the canal, from the sea at Port Said down to the top of the Red Sea, as [s, w]
-export const SUEZ = [[-37, -34.6], [-31, -35.4], [-24, -36.8], [-16, -38.6], [-8, -40.4], [0, -42], [5.5, -43]];
+export const SUEZ = [[-37, -34.6], [-31, -35.6], [-24, -37.4], [-16, -38.8], [-8, -40.4], [0, -42], [5.5, -43]];
 export const SUEZ_VIEW = sw(-7, -38.4);     // a lookout on the canal's west bank
-// the Red Sea, as [s, w] along its middle, with its half-width at each point
-export const RED_SEA = [[5, -43.3], [18, -42], [32, -40.4], [46, -38.8], [60, -37.4], [74, -36.3], [88, -35.6]];
-export const RED_W = [0.9, 2.2, 2.8, 3.0, 3.0, 2.6, 1.4];
+// Lake Timsah at Ismailia, halfway along the canal: the canal opens out eastwards into it by TIMSAH_W on each side, over
+// about TIMSAH_R either way along it; the Suez dock is on its west shore, out of the ships' way
+export const TIMSAH = sw(-11, -39.7), TIMSAH_W = 1.5, TIMSAH_R = 3.4;
+// the canal's half-width at each of those points: it opens out at the bottom into the Gulf of Suez
+export const SUEZ_W = [1.2, 1.2, 1.15, 1.1, 1.1, 1.1, 1.4];
+// the Red Sea, carrying straight on from the canal, as [s, w] along its middle, with its half-width at each point
+export const RED_SEA = [[12, -43.4], [20, -42.5], [32, -40.4], [46, -38.8], [60, -37.4], [74, -36.3], [88, -35.6]];
+export const RED_W = [2.0, 2.8, 3.4, 3.5, 3.3, 2.7, 1.4];
 export const REEF = sw(30, -39.3), RESORT = sw(31.5, -35.4);
 export const SINAI = sw(-14, -50), SINAI_R = 5.5;
 
@@ -115,13 +123,25 @@ export const KARNAK = pos(86, -11), LUXOR = pos(99, -7.4), MEMNON = pos(95.5, 6.
 export const HILLS = sw(100.5, 7.5), HILLS_R = 9;
 // Aswan: the town on the east bank, the Nubian village on the west bank, Philae and the dam upriver
 export const ASWAN = pos(115, -7.6), NUBIAN = pos(115.5, 6.8);
+// the desert roads round the High Dam, as [s, units west of the river's middle]. The dam's road comes down a ramp at
+// each end (ROAD_RAMP units long, past the dam's DAM_LEN); on the west it bends north to the Benban Solar Park's door,
+// and the ring road leaves it at RING_FROM to run south behind Abu Simbel, round the far end of Lake Nasser and back
+// up the east shore to the dam, carrying on north as Aswan's road into town. A short road leads to Abu Simbel's dock.
+export const DAM_LEN = 14, ROAD_RAMP = 2.2;
+export const ROADS = {
+  solar: [[DAM_S, 9.2], [DAM_S, 10.4], [128.7, 12.4], [127, 14.2], [124.8, 15.1], [122.8, 14.1], [121.3, 13.2]],
+  ring: [[127.8, 13.6], [129.4, 15.6], [131.8, 17.3], [135.3, 18], [139.5, 18], [143.4, 17.4], [146.5, 15.7], [148.8, 12.7], [150.1, 8.6], [150.6, 4], [150.6, -1], [150.1, -5.3], [148.5, -8.5], [145.9, -10.3], [142, -10.9], [137.5, -11], [133.4, -10.8], [130.8, -10.6], [DAM_S, -10.6]],
+  link: [[DAM_S, -9.2], [DAM_S, -10.6]],
+  aswan: [[DAM_S, -10.6], [127.6, -10.6], [124.6, -10.8], [121.6, -10.9], [119.4, -10.3], [118.2, -9.4]],
+  abu: [[146.3, 15.9], [145.3, 13.6], [144.3, 11.7]],
+};
 
 // ---------- the Western Desert ----------
 export const SIWA = sw(16, 38.5), BAHARIYA = sw(36, 26), WHITE = sw(58, 23);
 // the Great Sand Sea, round the planet's westernmost point
 export const SAND_SEA = new V3(0, 0, 1), SAND_R = 14;
 // little oases out in the desert: [s, w, radius]
-export const OASES_S = [[70, 12, 3], [86, 23, 2.7], [42, 34.5, 2.6], [48, -29.5, 2.4], [-61, -2.5, 3], [131, 34, 2.8]];
+export const OASES_S = [[70, 12, 3], [86, 23, 2.7], [42, 34.5, 2.6], [48, -29.5, 2.4], [-55.9, 5.7, 2.8], [131, 34, 2.8]];
 
 // ---------- the eight careers ----------
 export const SITE_AT = {

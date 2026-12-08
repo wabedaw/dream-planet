@@ -35,7 +35,8 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 
 // ---------- renderer & scene ----------
 const canvas = $('#scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+// stencil: overlapping water sheets (Egypt's river mouths) draw each pixel once, see egypt/world.js
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
 // phones and tablets: fewer pixels and a smaller shadow map keep the frame rate up
 const TOUCH = matchMedia('(pointer: coarse)').matches;
 renderer.setPixelRatio(Math.min(devicePixelRatio, TOUCH ? 1.5 : 2));

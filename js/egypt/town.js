@@ -1307,7 +1307,8 @@ export function nubianHouse(k = 0) {
 
 // =====================================================================================================================
 // 12. The Aswan High Dam as seen across the river: a long rock-fill embankment along x, a road on its flat top
-// (y = 0.3, between railings) lit by lamp posts, the slopes running down into the water on both sides.
+// (y = 0.3, between railings) lit by lamp posts, the slopes running down into the water on both sides. Past each end
+// the road runs `ramp` further down a ramp to the ground, on a wedge of the same rock.
 // =====================================================================================================================
 const rockMat = once(() => {
   const t = canvasTex(256, 256, (x, w, h) => {
@@ -1324,7 +1325,7 @@ const rockMat = once(() => {
   t.repeat.set(0.45, 0.45);
   return soft({ map: t, roughness: 0.95 });
 });
-const roadMat = once(() => {
+export const roadMat = once(() => {
   const t = canvasTex(128, 128, (x, w, h) => {
     x.fillStyle = '#d3cab7'; x.fillRect(0, 0, w, h);
     x.fillStyle = 'rgba(0,0,0,.12)'; for (let i = 0; i < 4; i++) { x.fillRect(i * 32, 0, 1.5, 24); x.fillRect(i * 32, h - 24, 1.5, 24); }
@@ -1334,12 +1335,27 @@ const roadMat = once(() => {
   }, true);
   return soft({ map: t, roughness: 0.9 });
 });
-export function highDam(len = 9) {
+export function highDam(len = 9, ramp = 0, foot = 0.03) {
   const g = g0(), HW = 0.9, Y = 0.3, BW = 3.3, BY = -1.3;
   const s = new THREE.Shape([V2(-HW, Y - 0.04), V2(-BW, BY), V2(BW, BY), V2(HW, Y - 0.04)]);
   P(g, new THREE.ExtrudeGeometry(s, { depth: len, bevelEnabled: false }).rotateY(PI / 2).translate(-len / 2, 0, 0), rockMat());
   P(g, box(len, 0.16, 2 * HW), '#bdb4a3', 0, Y - 0.085, 0);
   P(g, quad(len, 2 * HW, 0, len / 2, 0, 1), roadMat(), 0, Y, 0, { rx: -PI / 2 });
+  if (ramp > 0) for (const sd of [-1, 1]) {
+    // the ramp's road, sloping down from the deck to the ground, and the rock wedge under it
+    const slope = Math.atan2(Y - foot, ramp), L = Math.hypot(ramp, Y - foot), xm = sd * (len / 2 + ramp / 2);
+    P(g, quad(L, 2 * HW, 0, L / 2, 0, 1), roadMat(), xm, (Y + foot) / 2, 0, { rx: -PI / 2, rz: -sd * slope, order: 'ZXY' });
+    const x0 = sd * len / 2, x1 = sd * (len / 2 + ramp), w0 = HW + (BW - HW) * Y / (Y - BY);
+    const v = [[x0, -0.06, -w0], [x0, Y - 0.04, -HW], [x1, foot - 0.03, -HW], [x1, -0.06, -HW - 0.08], [x0, -0.06, w0], [x0, Y - 0.04, HW], [x1, foot - 0.03, HW], [x1, -0.06, HW + 0.08]];
+    const pos = [], uv = [];
+    for (const [a, b, c, d] of [[0, 1, 2, 3], [7, 6, 5, 4], [3, 2, 6, 7]]) for (const k of [a, b, c, a, c, d]) { pos.push(...v[k]); uv.push(v[k][0] * 0.8, (v[k][1] + v[k][2]) * 0.8); }
+    const wg = new THREE.BufferGeometry();
+    wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    wg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (sd < 0) flipWinding(wg);
+    wg.computeVertexNormals();
+    P(g, wg, rockMat());
+  }
   // big boulders where the slopes meet the water
   const r = rnd(5);
   for (let i = 0; i < Math.round(len / 1.6); i++) for (const sd of [-1, 1]) {
@@ -1365,6 +1381,27 @@ export function highDam(len = 9) {
   }
   g.userData.lights = lights;
   g.userData.deck = { y: Y, half: HW - 0.06 };
+  return g;
+}
+
+// turn every triangle of a non-indexed geometry over
+function flipWinding(geo) {
+  const p = geo.attributes.position, u = geo.attributes.uv;
+  for (let i = 0; i < p.count; i += 3) for (const a of [p, u]) {
+    const n = a.itemSize, t = [];
+    for (let k = 0; k < n; k++) t.push(a.array[(i + 1) * n + k]);
+    for (let k = 0; k < n; k++) { a.array[(i + 1) * n + k] = a.array[(i + 2) * n + k]; a.array[(i + 2) * n + k] = t[k]; }
+  }
+}
+// a lamp post beside the desert roads, the same as the dam's: a grey pole with its arm out over the road (+z)
+export function roadLamp() {
+  const g = g0([[0, 0, 0.12]]);
+  P(g, cyl(0.035, 0.05, 1.9, 6), '#5d6a70', 0, 0.95, 0);
+  P(g, cyl(0.07, 0.08, 0.12, 6), '#4a555a', 0, 0.06, 0);
+  rod(g, new V3(0, 1.86, 0), new V3(0, 1.96, 0.36), 0.024, '#5d6a70', 4);
+  P(g, box(0.14, 0.05, 0.24), '#46545a', 0, 1.96, 0.44);
+  P(g, box(0.1, 0.02, 0.18), GL('#fff1c4', 0.9), 0, 1.93, 0.44);
+  g.userData.light = [0, 1.9, 0.44];
   return g;
 }
 

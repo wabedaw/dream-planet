@@ -6,7 +6,7 @@ import { LL } from '../i18n.js';
 import { mat, soft, flat } from '../toon.js';
 import { JOBS, LANDMARKS, NPCS } from '../data.js';
 import { P, box, cyl, sph, live, glowMat, canvasTex, bake, bench } from '../builds.js';
-import { labelAtlas, signPost, riverBridge } from '../districts.js';
+import { labelAtlas, signPost, riverBridge, car } from '../districts.js';
 import { noise3, smooth, detailTexture, groundMaterial, waterMaterial, natureMaterial, lumpy, palmTrunk, PALM_TOP, frondGeo, tuftGeo, blobTexture } from '../nature.js';
 import { R, U, AREA, NORTH, SOUTH, polar, clamp1, ang, tangentToward, orient, spot, rng, randDir } from '../sphere.js';
 import { stripGeo, capGeo, edgeAt } from '../terrain.js';
@@ -61,15 +61,47 @@ const APEX = LY.pos(LY.APEX_S, 0);
 const BR_W = 1.15;   // the delta branches' half-width
 const ROS_P = smoothLine(LY.ROSETTA.map(SW), 44);
 const DAM_P = smoothLine(LY.DAMIETTA.map(SW), 44);
-const SUEZ_P = smoothLine(LY.SUEZ.map(SW), 40);
-const RED_P = smoothLine(LY.RED_SEA.map(SW), 64);
-const RED_WS = RED_P.map((_, i) => lerpArr(LY.RED_W, i / (RED_P.length - 1)));
-const ROS = line(ROS_P, BR_W), DAMI = line(DAM_P, BR_W), CANAL = line(SUEZ_P, 1.0), RED = line(RED_P, RED_WS);
-// the Nile: from the delta apex to the High Dam, widening round Philae's island
+// the Suez Canal and the Red Sea are one waterway: the canal from Port Said opens out into the Gulf of Suez and runs
+// on down the Red Sea. SEA_P is its middle, SEA_WS its half-width all the way along; the canal is the part above J.
+const SEA_C = [...LY.SUEZ, ...LY.RED_SEA], SEA_N = 110;
+const SEA_P = smoothLine(SEA_C.map(SW), SEA_N);
+const SEA_WS = SEA_P.map((_, i) => lerpArr([...LY.SUEZ_W, ...LY.RED_W], i / SEA_N));
+// Lake Timsah: round it the middle moves out sideways (away from the west bank) as far as the half-width grows, so the
+// west shore stays put and the east shore goes out twice as far. SEA_B: how far into the lake each point is, 0 to 1
+const SEA_CI = SEA_P.reduce((b, p, i) => (p.dot(LY.TIMSAH) > SEA_P[b].dot(LY.TIMSAH) ? i : b), 0);
+const SEA_B = (() => {
+  const S = [0];
+  for (let i = 1; i < SEA_P.length; i++) S.push(S[i - 1] + ang(SEA_P[i - 1], SEA_P[i]) * R);
+  return S.map(x => { const b = Math.exp(-(((x - S[SEA_CI]) / LY.TIMSAH_R) ** 2)); return b > 0.01 ? b : 0; });
+})();
+// p moved k units sideways off the waterway, to the east side (lower w)
+function seaSide(i, k) {
+  const p = SEA_P[i], f = new V3().subVectors(SEA_P[Math.min(i + 1, SEA_N)], SEA_P[Math.max(i - 1, 0)]);
+  const lat = new V3().crossVectors(p, f).normalize();
+  if (lat.z > 0) lat.negate();
+  return p.clone().multiplyScalar(Math.cos(k * U)).addScaledVector(lat, Math.sin(k * U)).normalize();
+}
+{
+  const moved = SEA_P.map((p, i) => (SEA_B[i] ? seaSide(i, LY.TIMSAH_W * SEA_B[i]) : p));
+  moved.forEach((p, i) => { SEA_P[i] = p; SEA_WS[i] += LY.TIMSAH_W * SEA_B[i]; });
+}
+const SEA_J = Math.round((LY.SUEZ.length - 1) / (SEA_C.length - 1) * SEA_N);
+const SUEZ_P = SEA_P.slice(0, SEA_J + 1), RED_P = SEA_P.slice(SEA_J);
+const ROS = line(ROS_P, BR_W), DAMI = line(DAM_P, BR_W), CANAL = line(SUEZ_P, SEA_WS.slice(0, SEA_J + 1)), RED = line(RED_P, SEA_WS.slice(SEA_J));
+// the Nile: from the delta apex to the High Dam, opening out round Philae's island into a wide basin. nileEdges(s)
+// gives how far east (negative) and west its banks are from its middle, the basin's oval running smoothly into them
 const NILE_S0 = LY.APEX_S - 0.1, NILE_S1 = LY.DAM_S + 1.6;
-function nileHalf(s) {
-  const x = Math.abs(s - LY.PHILAE_S), rr = LY.ISLAND_R + 0.6;
-  return x < rr ? Math.max(LY.NILE_W, Math.sqrt(rr * rr - x * x) + 1.25) : LY.NILE_W;
+const smax = (a, b, k) => (k > 0 ? (a + b + Math.sqrt((a - b) ** 2 + k * k)) / 2 : Math.max(a, b));
+function nileEdges(s) {
+  const x = (s - LY.PHILAE_S) / LY.PHILAE_AS;
+  if (Math.abs(x) >= 1) return [-LY.NILE_W, LY.NILE_W];
+  const h = LY.PHILAE_AW * Math.sqrt(1 - x * x) * (1 + 0.04 * Math.sin(x * 7 + 1)), k = 1.6 * (1 - x * x);
+  return [-smax(LY.NILE_W, h - LY.PHILAE_W, k), smax(LY.NILE_W, LY.PHILAE_W + h, k)];
+}
+// how near a shore of the Nile d is: 0 out in the water (NILE_W or more from the banks), 1 on a bank, more on land
+function nileE(d, s) {
+  const x = westOf(d), [lo, hi] = nileEdges(s);
+  return 1 - Math.min(hi - x, x - lo, s - NILE_S0, NILE_S1 - s) / LY.NILE_W;
 }
 const ISLAND = circle(LY.PHILAE, LY.ISLAND_R);
 // Lake Nasser: long from north to south, with a wobbly shore
@@ -101,8 +133,8 @@ function waterAt(d) {
   const s = sOf(d);
   if (MED_ZONE(s)) { const k = medK(d); if (k >= 0) { WK = k; return 'sea'; } }
   if (s > NILE_S0 && s < NILE_S1) {
-    const x = Math.abs(wOf(d) - LY.NILE_C(s)), hw = nileHalf(s);
-    if (x < hw && !inC(d, ISLAND)) { WK = x / hw; return 'nile'; }
+    const x = westOf(d), [lo, hi] = nileEdges(s);
+    if (x > lo && x < hi && !inC(d, ISLAND)) { WK = clamp01(nileE(d, s)); return 'nile'; }
   }
   if (s > LY.DAM_S && d.dot(LY.LAKE) > COS_LAKE) { const a = ang(d, LY.LAKE), e = edgeAt(LAKE_W, d); if (a < e) { WK = a / e; return 'lake'; } }
   if (s > -45 && s < 8) {
@@ -115,6 +147,30 @@ function waterAt(d) {
   if (s > 0 && s < 96 && wOf(d) < -30) { const k = lineK(RED, d); if (k < 1) { WK = k; return 'red'; } }
   for (const z of POOLS) if (inC(d, z)) { WK = ang(d, z.dir) / z.r; return 'salt'; }
   return null;
+}
+// how the water at d looks: every sheet is shaded from this one field, so where two waters meet (the delta's apex and
+// mouths, both ends of the canal, the dam) both sheets agree and the join doesn't show. e is how near a shore d is,
+// taken over all the waters at once (0 in open water, 1 at the shore: where a river opens into the sea there is no
+// shore, so no foam either); nile and red are how much of it is river water and Red Sea water, the rest sea water.
+const COS_LAKE_LOOK = Math.cos(LY.LAKE_NS * 1.35 * U);
+const mixIn = e => 1 - smooth(0.7, 1.6, e);
+function waterLook(d) {
+  const s = sOf(d);
+  let sea = 9, nile = 9, br = 9, cn = 9, rd = 9, lk = 9;
+  if (s > -60 && s < -15) {
+    const [rho, w] = LY.medOf(d);
+    if (w > LY.MED_W0 && w < LY.MED_W1) { const f = rho >= 0 ? LY.medFront(w) : LY.medBack(w); if (f > 0.05) sea = Math.abs(rho) / f; }
+    if (s < LY.APEX_S + 2) br = Math.min(lineK(ROS, d), lineK(DAMI, d));
+  }
+  if (s > NILE_S0 - 3 && s < NILE_S1 + 3) nile = nileE(d, s);
+  if (s > -45 && s < 15) cn = lineK(CANAL, d);
+  if (s > 0 && s < 100) rd = lineK(RED, d);
+  if (s > LY.DAM_S - 3 && d.dot(LY.LAKE) > COS_LAKE_LOOK) lk = ang(d, LY.LAKE) / edgeAt(LAKE_W, d);
+  // a branch or the canal keeps its deep middle only a little way into the sea, then fades into the sea's own shallows
+  if (sea < 1) { const k = Math.min(sea, (1 - sea) * 3); br = Math.max(br, k); cn = Math.max(cn, k); }
+  const e = Math.min(sea, nile, br, cn, rd, lk);
+  const wn = Math.max(mixIn(nile), mixIn(br)), wr = mixIn(rd), ws = Math.max(mixIn(sea), mixIn(cn), mixIn(lk)), t = wn + wr + ws;
+  return t > 0 ? [clamp01(e), wn / t, wr / t] : [clamp01(e), 0, 0];
 }
 
 // ---------- the eight careers ----------
@@ -154,6 +210,55 @@ export function relief(d) {
   return h;
 }
 
+// ---------- models laid over the curve of the ground ----------
+// a long model built flat would stand clear of the ground at its ends (a 14-unit dam by 0.7): bake it, then bend it
+// so its x and z are distances along the ground and y is height above it
+const _dq = new THREE.Quaternion(), _dax = new V3(), _dn = new V3();
+// split a geometry's triangles until none has a side longer than maxLen across the ground (x, z), so it can bend
+function tessellate(geo, maxLen) {
+  const g = geo.index ? geo.toNonIndexed() : geo, names = Object.keys(g.attributes), A = names.map(n => g.attributes[n]);
+  const pi = names.indexOf('position'), out = names.map(() => []), m2 = maxLen * maxLen;
+  const vert = i => A.map(a => Array.from({ length: a.itemSize }, (_, k) => a.array[i * a.itemSize + k]));
+  const mid = (u, v) => u.map((arr, ai) => arr.map((x, k) => (x + v[ai][k]) / 2));
+  const len2 = (u, v) => (u[pi][0] - v[pi][0]) ** 2 + (u[pi][2] - v[pi][2]) ** 2;
+  for (let t = 0; t < g.attributes.position.count; t += 3) {
+    const st = [[vert(t), vert(t + 1), vert(t + 2)]];
+    while (st.length) {
+      const [a, b, c] = st.pop(), e0 = len2(a, b), e1 = len2(b, c), e2 = len2(c, a), m = Math.max(e0, e1, e2);
+      if (m <= m2) { for (const v of [a, b, c]) v.forEach((arr, ai) => out[ai].push(...arr)); continue; }
+      if (m === e0) { const n = mid(a, b); st.push([a, n, c], [n, b, c]); }
+      else if (m === e1) { const n = mid(b, c); st.push([a, b, n], [a, n, c]); }
+      else { const n = mid(c, a); st.push([a, b, n], [n, b, c]); }
+    }
+  }
+  const res = new THREE.BufferGeometry();
+  names.forEach((n, i) => res.setAttribute(n, new THREE.BufferAttribute(new A[i].array.constructor(out[i]), A[i].itemSize, A[i].normalized)));
+  return res;
+}
+function drape(root) {
+  bake(root);
+  for (const o of root.children) {
+    if (!o.isMesh) continue;
+    o.updateMatrix(); o.geometry.applyMatrix4(o.matrix);
+    o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1);
+    const old = o.geometry;
+    o.geometry = tessellate(old, 0.6);
+    if (old !== o.geometry) old.dispose();
+    const p = o.geometry.attributes.position, n = o.geometry.attributes.normal;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z);
+      if (r < 1e-6) continue;
+      const th = r / R, k = (R + y) * Math.sin(th) / r;
+      p.setXYZ(i, x * k, (R + y) * Math.cos(th) - R, z * k);
+      if (n) { _dq.setFromAxisAngle(_dax.set(z / r, 0, -x / r), th); _dn.fromBufferAttribute(n, i).applyQuaternion(_dq); n.setXYZ(i, _dn.x, _dn.y, _dn.z); }
+    }
+    p.needsUpdate = true;
+    if (n) n.needsUpdate = true;
+    o.geometry.computeBoundingSphere();
+  }
+  return root;
+}
+
 // ---------- bridges and the dam ----------
 // c is the middle, a runs across the water, b along it; deck(u) is how high the deck is u units along it; ub is how
 // far either side of the middle the deck is a thin span over the water
@@ -175,9 +280,13 @@ for (const [pts, s] of [[ROS_P, LY.CROSSINGS.rosetta], [DAM_P, LY.CROSSINGS.dami
   pts.forEach((p, k) => { if (k > 0 && k < pts.length - 1 && Math.abs(sOf(p) - s) < Math.abs(sOf(pts[i]) - s)) i = k; });
   addBridge(pts[i], pts[i + 1].clone().sub(pts[i - 1]), 6.8, 1.8, 1.9, 'steel', null, BR_W + 0.2);
 }
-const PHILAE_BR = addBridge(LY.pos(LY.PHILAE_S, -(LY.ISLAND_R + nileHalf(LY.PHILAE_S)) / 2), down(LY.PHILAE), 4.6, 1.3, 0.5, 'color', null, (nileHalf(LY.PHILAE_S) - LY.ISLAND_R) / 2 + 0.1);
-const DAM_LEN = 14, DAM_DECK = 0.3;
-const DAM_BR = addBridge(LY.pos(LY.DAM_S, 0), down(LY.pos(LY.DAM_S, 0)), DAM_LEN, 1.7, DAM_DECK, 'dam', () => DAM_DECK);
+// the rainbow footbridge from the east bank, Aswan's side, out to Philae's island
+const PHILAE_GAP = (() => { const lo = nileEdges(LY.PHILAE_S)[0], isl = LY.PHILAE_W - LY.ISLAND_R; return { mid: (lo + isl) / 2, w: isl - lo }; })();
+const PHILAE_BR = addBridge(LY.pos(LY.PHILAE_S, PHILAE_GAP.mid), down(LY.PHILAE), PHILAE_GAP.w + 1.7, 1.3, 0.5, 'color', null, PHILAE_GAP.w / 2 + 0.1);
+// the dam's road is DAM_DECK up, coming down a ramp at each end to the desert roads
+const DAM_LEN = LY.DAM_LEN, DAM_DECK = 0.3, RAMP = LY.ROAD_RAMP, ROAD_LIFT = 0.03;
+const damDeck = u => { const x = Math.abs(u) - DAM_LEN / 2; return x <= 0 ? DAM_DECK : ROAD_LIFT + (DAM_DECK - ROAD_LIFT) * clamp01(1 - x / RAMP); };
+const DAM_BR = addBridge(LY.pos(LY.DAM_S, 0), down(LY.pos(LY.DAM_S, 0)), DAM_LEN + 2 * RAMP, 1.7, DAM_DECK, 'dam', damDeck);
 const onBridge = (d, m = 0) => BRIDGES.some(br => d.dot(br.c) > br.cosR && Math.abs(R * d.dot(br.a)) <= br.L / 2 + m && Math.abs(R * d.dot(br.b)) <= br.W / 2 + m);
 // how high the ground is at d: a bridge deck, the dam, a dune or a hill
 export function heightAt(d, inset = 0) {
@@ -207,7 +316,7 @@ function wayGraph() {
   for (const [a, b] of BR_ENDS) nodes.push(a, b);
   for (const s of DOCKS) nodes.push(s.arrive);
   for (let s = LY.APEX_S + 1.5; s < LY.DAM_S; s += 7) for (const side of [-1, 1]) {
-    const d = LY.pos(s, side * (nileHalf(s) + 1.5));
+    const d = LY.pos(s, nileEdges(s)[side > 0 ? 1 : 0] + side * 1.5);
     if (!wet(d)) nodes.push(d);
   }
   const E = nodes.map(() => []);
@@ -303,8 +412,9 @@ export function ground(d) {
   const s = sOf(d);
   if (inC(d, PLAZA)) { GK = ang(d, PLAZA.dir) / PLAZA.r; return 'plaza'; }
   for (const st of SITES) { const a = ang(d, st.dir); if (a < PAD) { GK = a / PAD; return 'pad'; } }
-  if (s > LY.PHILAE_S - 5 && s < LY.PHILAE_S + 5 && inC(d, ISLAND)) { GK = ang(d, ISLAND.dir) / ISLAND.r; return 'island'; }
+  if (s > LY.PHILAE_S - 6 && s < LY.PHILAE_S + 6 && inC(d, ISLAND)) { GK = ang(d, ISLAND.dir) / ISLAND.r; return 'island'; }
   for (const L of PATH_LINES) if (lineK(L, d) < 1) return 'path';
+  if ((s > 110 || s < -50) && onRoad(d, 1.08)) return 'road';
   if (MED_ZONE(s) && lineK(CORN_LINE, d) < 1 && !inC(d, QB_CLEAR)) return 'prom';
   for (const t of TOWNS) if (inC(d, t.z)) return 'town';
   for (const l of LOTS) if (inC(d, l)) return 'lot';
@@ -313,7 +423,7 @@ export function ground(d) {
     const [rho, mw] = LY.medOf(d);
     if (mw > LY.MED_W0 && mw < LY.MED_W1) { const x = Math.abs(rho) - (rho >= 0 ? LY.medFront(mw) : LY.medBack(mw)); if (x < 1.4) { GK = x / 1.4; return 'beach'; } }
   }
-  if (s > NILE_S0 && s < NILE_S1 + 0.6) { const x = Math.abs(westOf(d)) - nileHalf(s); if (x < 0.6) { GK = x / 0.6; return 'bank'; } }
+  if (s > NILE_S0 && s < NILE_S1 + 0.6) { const w = westOf(d), [lo, hi] = nileEdges(s), x = Math.max(lo - w, w - hi); if (x < 0.6) { GK = x / 0.6; return 'bank'; } }
   if (s > -45 && s < 8) {
     if (s < LY.APEX_S + 1.5) for (const L of [ROS, DAMI]) { const k = lineK(L, d); if (k < 1 + 0.55 / BR_W) { GK = (k - 1) * BR_W / 0.55; return 'bank'; } }
     const k = lineK(CANAL, d); if (k < 1.6) { GK = (k - 1) / 0.6; return 'beach'; }
@@ -368,6 +478,7 @@ function terrainColor(d, out) {
     case 'pad': return out.set(g > 0.84 && g < 0.93 ? '#d9a441' : h < 0.5 ? '#e8d8b3' : '#e2d1aa');
     case 'island': return out.set('#d6be8c').lerp(C3('#a99070'), smooth(0.8, 1, g));
     case 'path': return out.set('#dcc596');
+    case 'road': return out.set('#c6b18b');
     case 'prom': return out.set('#e9dfc9');
     case 'town': return out.set(h < 0.5 ? '#d9c8a4' : '#cfbd98');
     case 'lot': return out.set(h < 0.5 ? '#e4cf9e' : '#dcc592');
@@ -391,7 +502,7 @@ function terrainColor(d, out) {
   return sandTint(d, out);
 }
 // what the explorer's feet touch, for footstep sounds
-const STEP = { plaza: 'stone', pad: 'stone', path: 'path', prom: 'stone', town: 'stone', lot: 'stone', island: 'stone', rock: 'stone', farm: 'grass', oasis: 'grass', bank: 'path' };
+const STEP = { plaza: 'stone', pad: 'stone', path: 'path', road: 'stone', prom: 'stone', town: 'stone', lot: 'stone', island: 'stone', rock: 'stone', farm: 'grass', oasis: 'grass', bank: 'path' };
 export const surfaceAt = d => STEP[ground(d)] || 'sand';
 
 const WHERE_SPOTS = [];   // filled by buildWorld: { dir, c, name }
@@ -403,9 +514,11 @@ export function whereName(d) {
   if (k === 'sea' || (k === 'beach' && MED_ZONE(s) && medK(d) < 0 && Math.abs(MED_RHO) < 12)) return MED_NAME;
   if (k === 'red' || (k === 'beach' && w < -28 && s > 0)) return LL('红海', 'Red Sea');
   if (k === 'lake' || (k === 'beach' && s > LY.DAM_S)) return LL('纳赛尔湖', 'Lake Nasser');
+  if (k === 'canal' && ang(d, LY.TIMSAH) < (LY.TIMSAH_R + 1.2) * U) return LL('提姆萨赫湖', 'Lake Timsah');
   if (k === 'canal' || k === 'beach') return LL('苏伊士运河', 'Suez Canal');
   if (k === 'nile' || k === 'branch' || k === 'bank') return LL('尼罗河', 'River Nile');
   for (const t of TOWNS) if (inC(d, t.z)) return t.name;
+  if (k === 'road') return LL('沙漠公路', 'Desert Road');
   if (k === 'farm') return s < LY.APEX_S ? LL('尼罗河三角洲', 'Nile Delta') : LL('尼罗河谷', 'Nile Valley');
   if (k === 'prom') return TOWNS[1].name;   // the corniche is Alexandria's seafront
   if (k === 'plateau' || inC(d, GIZA_Z) || inC(d, GIZA_N)) return LL('吉萨高原', 'Giza Plateau');
@@ -427,18 +540,26 @@ function shore(c, f, max = 30) {
 function riverDock(s, side) {
   const c = LY.pos(s, side * (LY.NILE_W + 0.08)), dn = tangentToward(c, LY.pos(s - 1.5, side * LY.NILE_W)), toWater = tangentToward(c, LY.pos(s, 0));
   // the jetty runs downstream along the bank, turned a little out over the water
-  return { dir: c, facing: toWater.clone().multiplyScalar(0.5).addScaledVector(dn, 0.866).normalize(), toWater, river: true };
+  return { dir: c, facing: toWater.clone().multiplyScalar(0.45).addScaledVector(dn, 0.89).normalize(), toWater, river: true, taxiX: 0.8 };
 }
 function seaDock(from, toward) {
   const f = tangentToward(from, toward), dir = shore(from, f);
   return { dir, facing: tangentToward(dir, toward), toWater: tangentToward(dir, toward) };
 }
 const RD = id => riverDock(...LY.RIVER_DOCKS[id]);
+// the Suez dock on Lake Timsah's west shore, where the lake is widest: its jetty runs along the shore, clear of the ships
+function lakeDock() {
+  const i = SEA_CI, mid = SEA_P[i];
+  const from = seaSide(i, -(SEA_WS[i] + 1.5)), c0 = shore(from, tangentToward(from, mid));
+  const toWater = tangentToward(c0, mid), c = spot(c0, toWater, 0, 0.08).dir, dn = new V3().crossVectors(c, toWater).normalize();
+  if (dn.dot(new V3().subVectors(SEA_P[i + 1], SEA_P[i])) < 0) dn.negate();
+  return { dir: c, facing: toWater.clone().multiplyScalar(0.5).addScaledVector(dn, 0.866).normalize(), toWater, river: true };
+}
 const DOCK_DEFS = [
   ['giza', LL('吉萨', 'Giza'), LL('金字塔 · 狮身人面像 · 大埃及博物馆', 'the Pyramids · the Sphinx · Grand Egyptian Museum'), () => RD('giza')],
   ['cairo', LL('开罗', 'Cairo'), LL('开罗塔 · 汗·哈利利市场 · 开罗城堡', 'Cairo Tower · Khan el-Khalili · Cairo Citadel'), () => RD('cairo')],
   ['alex', LL('亚历山大', 'Alexandria'), LL('亚历山大图书馆 · 盖贝依城堡', 'Bibliotheca Alexandrina · Citadel of Qaitbay'), () => seaDock(LY.coast(-1.6, 3.5), LY.coast(-1.6, -10))],
-  ['suez', LL('苏伊士运河', 'Suez Canal'), LL('运河引航站 · 运河瞭望台', 'Suez Canal Pilot Station · the canal lookout'), () => seaDock(LY.sw(-11, -35.5), LY.sw(-11, -46))],
+  ['suez', LL('苏伊士运河', 'Suez Canal'), LL('提姆萨赫湖 · 运河引航站 · 运河瞭望台', 'Lake Timsah · Suez Canal Pilot Station · the canal lookout'), lakeDock],
   ['minya', LL('明亚', 'Minya'), LL('尼罗河动物医院 · 河边的村庄', 'Nile Animal Hospital · riverside villages'), () => RD('minya')],
   ['luxor', LL('卢克索', 'Luxor'), LL('卡纳克神庙 · 卢克索城', 'Karnak Temple · Luxor town'), () => RD('luxor')],
   ['valley', LL('帝王谷', 'Valley of the Kings'), LL('帝王谷 · 门农巨像 · 热气球', 'Valley of the Kings · Colossi of Memnon · the balloons'), () => RD('valley')],
@@ -452,7 +573,7 @@ export const DOCKS = DOCK_DEFS.map(([id, name, near, make]) => {
   const k = make(), arrive = spot(k.dir, k.toWater, 0, -2.0).dir, sx = waterSide(k);
   return {
     id, name, code: '', near, dir: k.dir, facing: k.facing, toWater: k.toWater, river: !!k.river, arrive, face: tangentToward(arrive, spot(k.dir, k.toWater, 0, -6).dir),
-    water: spot(k.dir, k.facing, sx * 1.5, 2.1).dir, moor: spot(k.dir, k.facing, -sx * 0.95, k.river ? 2.6 : 2.4).dir,
+    water: spot(k.dir, k.facing, sx * (k.taxiX || 1.5), 2.1).dir, moor: spot(k.dir, k.facing, -sx * 0.95, k.river ? 2.6 : 2.4).dir,
   };
 });
 // the waterways the river taxi sails: the Nile from Aswan to the delta, the Rosetta branch out to the sea, along the
@@ -500,14 +621,34 @@ export function boatRoute(A, B) {
 
 // ---------- the camel caravans' desert tracks ----------
 // round the back of the Giza pyramids; across the Western Desert from Bahariya past the White Desert to a little oasis;
-// from the Nile's east bank to the Red Sea coast; on the far side, from Lake Nasser past an oasis towards the sea
+// from the Nile's east bank to the Red Sea coast; west of Lake Nasser, from the ring road out to a little oasis
 const CARAVANS = [
   { n: 3, pts: [[11, 8], [19, 4], [25, -5], [27.5, -15], [26.5, -26], [21, -30]].map(([x, z]) => G(x, z)) },
   { n: 5, pts: [[40, 30.5], [47, 31.5], [57, 34.5], [66, 31.5], [71, 22], [71, 15.5]].map(SW) },
   { n: 4, pts: [[54, -21.5], [55, -26], [56, -30], [56.5, -33]].map(SW) },
-  { n: 4, pts: [[142, 2.5], [144.5, 2], [148, 1], [151, -1.5], [154, -4.5]].map(SW) },
+  { n: 4, pts: [[142.5, 21.2], [140.6, 26.5], [139.2, 32.5], [137, 38.5], [134.4, 43.5]].map(([s, w]) => LY.pos(s, w)) },
 ].map(c => ({ ...c, way: c.pts.slice(1).flatMap((b, i) => slerpLine(c.pts[i], b, 0.25).slice(i ? 1 : 0)) }));
 const ROUTE_LINES = CARAVANS.map(c => line(c.way, 1.1));
+
+// ---------- the desert roads round the High Dam ----------
+// each road's middle, a point every 0.4 units: the ring road starts on the solar road, the Abu Simbel road on the ring
+const ROAD_W = 0.9;   // half-width, as on the dam
+const toDir = p => (p.isVector3 ? p : LY.pos(p[0], p[1]));
+const roadPts = pts => resample(pts.map(toDir), 0.4);
+const nearest = (pts, d) => pts.reduce((a, p) => (p.dot(d) > a.dot(d) ? p : a));
+const ROAD_P = {};
+ROAD_P.solar = roadPts(LY.ROADS.solar);
+ROAD_P.ring = roadPts([nearest(ROAD_P.solar, toDir(LY.ROADS.ring[0])), ...LY.ROADS.ring.slice(1)]);
+ROAD_P.link = roadPts(LY.ROADS.link);
+ROAD_P.aswan = roadPts(LY.ROADS.aswan);
+ROAD_P.abu = roadPts([nearest(ROAD_P.ring, toDir(LY.ROADS.abu[0])), ...LY.ROADS.abu.slice(1)]);
+const ROAD_LINES = Object.values(ROAD_P).map(p => line(p, ROAD_W));
+// how near the middle of a road d is, as a fraction of the road's half-width (below 1 is on it)
+const roadK = d => ROAD_LINES.reduce((k, L) => Math.min(k, lineK(L, d)), 9);
+const onRoad = (d, m = 1) => roadK(d) < m;
+// where roads meet, and the turning circles at their ends
+const ROAD_JN = [ROAD_P.ring[0], ROAD_P.link.at(-1), ROAD_P.abu[0]];
+const ROAD_END = [ROAD_P.solar.at(-1), ROAD_P.aswan.at(-1), ROAD_P.abu.at(-1)];
 
 // ---------- instanced decor (palms, acacias, scrub, rocks) ----------
 const TG = {
@@ -632,17 +773,33 @@ export function buildWorld(scene) {
   scene.add(new THREE.Mesh(new THREE.SphereGeometry(R * 1.12, 48, 32), new THREE.MeshBasicMaterial({ color: '#f3ead8', transparent: true, opacity: 0.16, side: THREE.BackSide, depthWrite: false })));
 
   // ----- water sheets -----
+  // every sheet takes its shore foam and its colours from waterLook, so where sheets meet or overlap they match
   const time = { value: 0 };
   anims.push(t => { time.value = t; });
   const tinted = cols => { const m = waterMaterial(time), ob = m.onBeforeCompile; m.onBeforeCompile = (sh, r) => { ob(sh, r); for (const k in cols) sh.uniforms[k].value.set(cols[k]); }; return m; };
-  const seaMat = waterMaterial(time);
-  const nileMat = tinted({ uDeep: '#2b5f6e', uMid: '#3b8290', uShal: '#79b5a2' });
+  const wMat = waterMaterial(time, { nile: ['#2b5f6e', '#3b8290', '#79b5a2'], red: ['#0b5f8c', '#159fbf', '#6fe0d2'] });
+  // where two sheets overlap (a branch running into the sea, the canal into the Mediterranean) the first one drawn
+  // marks the stencil and the next skips those pixels: both show the same colours, so one layer is enough, and two
+  // see-through layers would make a darker band
+  Object.assign(wMat, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
   const redMat = tinted({ uDeep: '#0b5f8c', uMid: '#159fbf', uShal: '#6fe0d2' });
-  const sheet = (g, m) => { const me = new THREE.Mesh(g, m); me.receiveShadow = true; scene.add(me); return me; };
-  // a sheet of rows x cols points; at(i, j) gives [point, how near the shore 0..1]
+  const v3 = new V3();
+  const sheet = (g, m = wMat) => {
+    if (m === wMat) {
+      const p = g.attributes.position, ed = g.attributes.aEdge.array, pal = new Float32Array(p.count * 2);
+      for (let i = 0; i < p.count; i++) { const [e, n, r] = waterLook(v3.fromBufferAttribute(p, i).normalize()); ed[i] = e; pal[i * 2] = n; pal[i * 2 + 1] = r; }
+      g.setAttribute('aPal', new THREE.BufferAttribute(pal, 2));
+    }
+    // a sheet laid out the other way round faces into the planet and would be culled: turn its triangles over
+    const ix = g.index.array, k = Math.floor(ix.length / 6) * 3, a = new V3().fromBufferAttribute(g.attributes.position, ix[k]);
+    const nb = new V3().fromBufferAttribute(g.attributes.position, ix[k + 1]), nc = new V3().fromBufferAttribute(g.attributes.position, ix[k + 2]);
+    if (nc.sub(nb).cross(a.clone().sub(nb)).dot(a) < 0) { for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.computeVertexNormals(); }
+    const me = new THREE.Mesh(g, m); me.receiveShadow = true; scene.add(me); return me;
+  };
+  // a sheet of rows x cols points; at(i, j) gives the point
   function grid(rows, cols, at, lift) {
     const p = [], ed = [], idx = [];
-    for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) { const [d, e] = at(i, j); p.push(...d.multiplyScalar(R + lift).toArray()); ed.push(e); }
+    for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) { p.push(...at(i, j).multiplyScalar(R + lift).toArray()); ed.push(0); }
     for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const a = i * (cols + 1) + j, b = a + 1, c = a + cols + 1, d2 = c + 1; idx.push(a, c, b, b, c, d2); }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
@@ -650,14 +807,15 @@ export function buildWorld(scene) {
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   }
-  // the Mediterranean: rows across the sea from its far shore to the coast, every half unit along it
-  sheet(grid(Math.round((LY.MED_W1 - LY.MED_W0) / 0.5), 14, (i, j) => {
-    const w = LY.MED_W0 + (LY.MED_W1 - LY.MED_W0) * i / Math.round((LY.MED_W1 - LY.MED_W0) / 0.5), f = LY.medFront(w) * 0.995, b = LY.medBack(w) * 0.995, t = j / 14 * 2 - 1;
-    return [LY.medPt(w, t > 0 ? t * f : t * b), Math.abs(t)];
-  }, 0.05), seaMat);
-  sheet(capGeo(LAKE_W, 1, 0.05, 9, 120), seaMat);
+  // the Mediterranean: rows across the sea from its far shore to the coast, every quarter unit along it
+  const MED_ROWS = Math.round((LY.MED_W1 - LY.MED_W0) / 0.25);
+  sheet(grid(MED_ROWS, 28, (i, j) => {
+    const w = LY.MED_W0 + (LY.MED_W1 - LY.MED_W0) * i / MED_ROWS, f = LY.medFront(w) * 0.995, b = LY.medBack(w) * 0.995, t = j / 14 - 1;
+    return LY.medPt(w, t > 0 ? t * f : t * b);
+  }, 0.05));
+  sheet(capGeo(LAKE_W, 1, 0.05, 9, 120));
   for (const z of POOLS) sheet(capGeo({ dir: z.dir, t1: north(z.dir), t2: new V3().crossVectors(z.dir, north(z.dir)), edge: a => z.r * (1 + 0.06 * Math.sin(3 * a)) }, 1, 0.04, 4, 40), redMat);
-  // a strip whose width follows hw(i) (radians), for the Nile and the Red Sea
+  // a strip whose width follows hw(i) (radians), for the canal and the Red Sea
   function ribbon(pts, hw, lift, across = 6) {
     const p = [], ed = [], idx = [];
     for (let i = 0; i < pts.length; i++) {
@@ -667,7 +825,7 @@ export function buildWorld(scene) {
       for (let j = 0; j <= across; j++) {
         const a = (j / across * 2 - 1) * w;
         p.push(...c.clone().multiplyScalar(Math.cos(a)).addScaledVector(lat, Math.sin(a)).multiplyScalar(R + lift).toArray());
-        ed.push(Math.abs(j / across * 2 - 1));
+        ed.push(0);
       }
     }
     for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < across; j++) { const a = i * (across + 1) + j, b = a + 1, c = a + across + 1, d2 = c + 1; idx.push(a, c, b, b, c, d2); }
@@ -677,26 +835,25 @@ export function buildWorld(scene) {
     g.setIndex(idx); g.computeVertexNormals();
     return g;
   }
-  // the Nile, laid out along the river so its edges follow the banks exactly
-  const NILE_N = 440;
-  sheet(grid(NILE_N, 8, (i, j) => {
-    const s = NILE_S0 + (NILE_S1 - NILE_S0 - 0.05) * i / NILE_N, t = j / 4 - 1;
-    return [LY.sw(s, LY.NILE_C(s) + t * nileHalf(s) * 0.985), Math.abs(t)];
-  }, 0.042), nileMat);
-  for (const pts of [ROS_P, DAM_P]) sheet(stripGeo(pts.slice(1, -1), BR_W * U * 0.97, 0.044, { across: 4 }), nileMat);
-  const canalFrom = Math.max(0, SUEZ_P.findIndex(p => medK(p) < 0) - 2);
-  sheet(stripGeo(SUEZ_P.slice(canalFrom), 1.0 * U * 0.97, 0.045, { across: 4 }), seaMat);
-  // the Red Sea's two ends taper to a point
-  const redPts = [spot(RED_P[0], tangentToward(RED_P[0], RED_P[1]), 0, -0.8).dir, ...RED_P, spot(RED_P.at(-1), tangentToward(RED_P.at(-1), RED_P.at(-2)), 0, -1.2).dir];
-  const redW = [RED_WS[0] * 0.55, ...RED_WS, RED_WS.at(-1) * 0.4];
-  sheet(ribbon(redPts, i => redW[i] * U * 0.985, 0.05, 8), redMat);
+  // the Nile, laid out along the river so its edges follow the banks exactly, round Philae's basin too
+  const NILE_N = 460;
+  sheet(grid(NILE_N, 12, (i, j) => {
+    const s = NILE_S0 + (NILE_S1 - NILE_S0 - 0.05) * i / NILE_N, [lo, hi] = nileEdges(s), t = j / 12;
+    return LY.sw(s, LY.NILE_C(s) + lo + (hi - lo) * (0.0075 + 0.985 * t));
+  }, 0.042));
+  for (const pts of [ROS_P, DAM_P]) sheet(stripGeo(pts.slice(1, -1), BR_W * U * 0.97, 0.044, { across: 6 }));
+  // the canal and the Red Sea in one sheet, from inside the Mediterranean to the Red Sea's far end, which tapers off
+  const canalFrom = Math.max(0, SEA_P.findIndex(p => medK(p) < 0) - 2);
+  const seaPts = [...SEA_P.slice(canalFrom), spot(SEA_P.at(-1), tangentToward(SEA_P.at(-1), SEA_P.at(-2)), 0, -1.2).dir];
+  const seaW = [...SEA_WS.slice(canalFrom), SEA_WS.at(-1) * 0.4];
+  sheet(ribbon(seaPts, i => seaW[i] * U * 0.985, 0.05, 8));
 
   // ----- bridges, the dam and the footbridge to Philae -----
   const brG = new THREE.Group(); scene.add(brG);
   for (const br of BRIDGES) {
     if (br.style === 'dam') continue;
     const g = cluster(br.c, 2.6, br.L / 2 + 1);
-    add(g, riverBridge(br.L, br.W, br.H, br.style, br.ub), br.c, br.a);
+    add(g, drape(riverBridge(br.L, br.W, br.H, br.style, br.ub)), br.c, br.a);
     bake(g);
     for (const z of [-0.36, -0.12, 0.12, 0.36].map(t => t * br.L)) for (const x of [-1, 1]) lamps.push({ dir: spot(br.c, br.a, x * (br.W / 2 - 0.05), z).dir, h: br.deck(z) + 0.72, small: true });
   }
@@ -720,7 +877,7 @@ export function buildWorld(scene) {
   // the solar park's fields of panels, facing the sun in the south
   {
     const S = SITES.find(s => s.job.id === 'solar'), g = cluster(spot(S.dir, S.facing, 0, -8).dir, 2, 16);
-    for (const [x, z] of [[-8.6, -0.6], [8.6, -0.6], [0, -9.5], [-8.6, -9.5], [8.6, -9.5], [0, -17.6], [-8.6, -17.6]]) {
+    for (const [x, z] of [[-8.6, -0.6], [0, -9.5], [-8.6, -9.5], [8.6, -9.5], [0, -17.6], [-8.6, -17.6], [8.6, -17.6]]) {
       const d = spot(S.dir, S.facing, x, z).dir;
       add(g, TW.solarField(6, 4), d, tangentToward(d, SOUTH));
     }
@@ -820,31 +977,106 @@ export function buildWorld(scene) {
 
   // ----- Aswan: Philae on its island, the High Dam and its lotus tower, the Nubian village -----
   {
-    const g = cluster(LY.PHILAE, 4, 6);
-    // the island itself: a rocky, sandy disc standing just out of the water
+    const g = cluster(LY.PHILAE, 4, 7);
+    // the island itself: a rocky, sandy disc standing just out of the water in the middle of the basin
     const isl = new THREE.Group();
-    P(isl, cyl(LY.ISLAND_R, LY.ISLAND_R + 0.25, 0.16, 40), '#b49a72', 0, 0.0, 0, { noShadow: true });
-    P(isl, cyl(LY.ISLAND_R - 0.15, LY.ISLAND_R, 0.06, 40), '#d6be8c', 0, 0.1, 0, { noShadow: true });
+    P(isl, cyl(LY.ISLAND_R, LY.ISLAND_R + 0.25, 0.16, 48), '#b49a72', 0, 0.0, 0, { noShadow: true });
+    P(isl, cyl(LY.ISLAND_R - 0.15, LY.ISLAND_R, 0.06, 48), '#d6be8c', 0, 0.1, 0, { noShadow: true });
     orient(isl, LY.PHILAE, north(LY.PHILAE), 0.0); g.add(isl);
-    const ph = AN.philae(); ph.scale.setScalar(0.78);
-    add(g, ph, LY.PHILAE, facingTo(LY.PHILAE, LY.pos(LY.PHILAE_S, -8)), 0.1);
-    for (const a of [0.6, 2.2, 3.6, 5.0]) { const d = spot(LY.PHILAE, north(LY.PHILAE), Math.cos(a) * 2.9, Math.sin(a) * 2.9).dir; if (!blocked(d, 0.4)) EXTRA.push(['palm', d, 0.85, 0.1]); }
+    // the temple faces the footbridge from Aswan's bank, with open ground all round it and palms behind
+    const ph = AN.philae(); ph.scale.setScalar(0.86);
+    const PF = facingTo(LY.PHILAE, LY.pos(LY.PHILAE_S, -12));
+    add(g, ph, LY.PHILAE, PF, 0.1);
+    for (const [x, z, k] of [[-2.4, -3.2, 0.8], [0.6, -3.7, 0.9], [2.9, -2.9, 0.75]]) EXTRA.push(['palm', spot(LY.PHILAE, PF, x, z).dir, k, 0.1]);
     bake(g);
-    landmark('philae', [LY.PHILAE], 3.4, 3.8);
-    const dg = cluster(DAM_BR.c, 3, 9);
-    add(dg, TW.highDam(DAM_LEN), DAM_BR.c, DAM_BR.b);
-    const lotus = LY.pos(LY.DAM_S + 0.4, 9.6);
+    landmark('philae', [LY.PHILAE], 4.4, 3.8);
+    const dg = cluster(DAM_BR.c, 3, 11);
+    add(dg, drape(TW.highDam(DAM_LEN, RAMP, ROAD_LIFT)), DAM_BR.c, DAM_BR.b);
+    // the lotus monument stands by the road at the dam's west end
+    const lotus = LY.pos(LY.DAM_S - 3.5, 9.8);
     add(dg, TW.lotusMonument(), lotus, facingTo(lotus, DAM_BR.c));
     bake(dg);
     landmark('dam', [DAM_BR.c], 4.5, 3.2);
     const ng = cluster(LY.NUBIAN, 3, 6);
     for (let i = 0; i < 11; i++) {
       const a = i * 2.4, rr = 1.2 + (i % 4) * 1.15, d = spot(LY.NUBIAN, north(LY.NUBIAN), Math.cos(a) * rr * 1.25, Math.sin(a) * rr).dir;
-      if (blocked(d, 0.9) || waterAt(d)) continue;
+      if (blocked(d, 0.9) || waterAt(d) || onRoad(d, 2)) continue;
       add(ng, TW.nubianHouse(i), d, facingTo(d, LY.pos(sOf(d), 0)));
     }
     bake(ng);
     landmark('nubian', [LY.NUBIAN], 4.2, 3.6);
+  }
+
+  // ----- the desert roads: the dam's asphalt carried on round the lake, junctions, turning circles, lamps, cars -----
+  {
+    const g = cluster(LY.LAKE, 1, 17);
+    const rm = TW.roadMat();
+    // a road's surface: the dam's road picture laid along its middle line, kerbs and all
+    function roadGeo(pts, lift) {
+      const pos = [], uv = [], idx = [];
+      let len = 0;
+      pts.forEach((c, i) => {
+        const nx = pts[Math.min(i + 1, pts.length - 1)], pv = pts[Math.max(i - 1, 0)];
+        const f = new V3().subVectors(nx, pv); f.addScaledVector(c, -f.dot(c)).normalize();
+        const lat = new V3().crossVectors(c, f).normalize();
+        if (i) len += ang(pts[i - 1], c) * R;
+        for (let j = 0; j <= 2; j++) {
+          const a = (j - 1) * ROAD_W * U;
+          pos.push(...c.clone().multiplyScalar(Math.cos(a)).addScaledVector(lat, Math.sin(a)).multiplyScalar(R + lift).toArray());
+          uv.push(len / 2, j / 2);
+        }
+      });
+      for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < 2; j++) { const a = i * 3 + j, b = a + 1, c = a + 3, d = c + 1; idx.push(a, c, b, b, c, d); }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(idx); geo.computeVertexNormals();
+      return geo;
+    }
+    const lay = (geo, m) => { const me = new THREE.Mesh(geo, m); me.receiveShadow = true; g.add(me); return me; };
+    for (const pts of Object.values(ROAD_P)) lay(roadGeo(pts, ROAD_LIFT), rm);
+    // where roads meet, plain asphalt hides the kerbs crossing; each road's end has a turning circle
+    const tar = soft({ color: '#58595c', roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+    const kerb = soft({ color: '#d3cab7', roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    const disc = (d, r, lift) => capGeo({ dir: d, t1: north(d), t2: new V3().crossVectors(d, north(d)), edge: () => r * U }, 1, lift, 2, 36);
+    for (const d of ROAD_JN) lay(disc(d, 0.62, ROAD_LIFT + 0.006), tar);
+    for (const d of ROAD_END) { lay(disc(d, 1.45, ROAD_LIFT + 0.003), kerb); lay(disc(d, 1.12, ROAD_LIFT + 0.006), tar); CLEAR.push(circle(d, 1.6)); }
+    // lamp posts every few units, on alternate sides, their arms out over the road; none at the junctions or ends
+    const near = (d, list, r) => list.some(p => ang(p, d) < r * U);
+    let side = 1;
+    for (const pts of Object.values(ROAD_P)) for (let i = 6; i < pts.length - 6; i += 17) {
+      const d = pts[i], f = tangentToward(d, pts[i + 1]), ld = spot(d, f, side * (ROAD_W + 0.3), 0).dir;
+      side = -side;
+      if (near(d, [...ROAD_JN, ...ROAD_END], 2.6) || waterAt(ld) || blocked(ld, 0.4) || onRoad(ld, 1.1)) continue;
+      add(g, TW.roadLamp(), ld, tangentToward(ld, d));
+    }
+    bake(g);
+    // cars driving round the ring: over the dam, up the solar road to the ring, round the lake and back to the dam
+    // (keeping to the right, as in Egypt)
+    const jw = ROAD_P.solar.reduce((b, p, i, a) => (p.dot(ROAD_P.ring[0]) > a[b].dot(ROAD_P.ring[0]) ? i : b), 0);
+    const dam = Array.from({ length: 47 }, (_, i) => LY.pos(LY.DAM_S, -(DAM_LEN / 2 + RAMP) + (DAM_LEN + 2 * RAMP) * i / 46));
+    const loop = [...ROAD_P.link.slice().reverse(), ...dam.slice(1, -1), ...ROAD_P.solar.slice(0, jw + 1), ...ROAD_P.ring.slice(1)];
+    const S = [0];
+    for (let i = 1; i < loop.length; i++) S.push(S[i - 1] + ang(loop[i - 1], loop[i]) * R);
+    const LEN = S.at(-1);
+    const along = (u, out) => {
+      u = ((u % LEN) + LEN) % LEN;
+      let lo = 0, hi = S.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= u) lo = m; else hi = m; }
+      const k = (u - S[lo]) / Math.max(1e-6, S[hi] - S[lo]);
+      return out.copy(loop[lo]).lerp(loop[hi], k).normalize();
+    };
+    const _c = new V3(), _n = new V3();
+    [['#f4f2ea', 1, 0], ['#3f6fa8', 1, 0.5], ['#d9a441', -1, 0.2]].forEach(([colour, way, off]) => {
+      const c = bake(car(colour)); c.scale.setScalar(0.82); scene.add(c);
+      cullables.push({ obj: c, dir: LY.LAKE, g: Math.acos(R / (R + 2)) + 17 * U, near: 0 });
+      anims.push(t => {
+        const u = (t * 1.5 + off * LEN) * way;
+        along(u, _c); along(u + way * 0.6, _n);
+        const f = tangentToward(_c, _n), p = spot(_c, f, -0.42, 0).dir;
+        orient(c, p, f, Math.max(heightAt(p), ROAD_LIFT) + 0.005);
+      });
+    });
   }
 
   // ----- Abu Simbel on the shore of Lake Nasser -----
@@ -905,7 +1137,7 @@ export function buildWorld(scene) {
     P(lk, box(2.2, 0.06, 0.06), '#5a6a72', 0, 0.74, 0.8);
     P(lk, cyl(0.03, 0.03, 2.4, 6), '#5a6a72', -0.9, 1.2, -0.6);
     P(lk, box(0.7, 0.42, 0.02), '#d9473c', -0.55, 2.15, -0.6);
-    add(sz, lk, LY.SUEZ_VIEW, facingTo(LY.SUEZ_VIEW, SUEZ_P[10]));
+    add(sz, lk, LY.SUEZ_VIEW, facingTo(LY.SUEZ_VIEW, SUEZ_P[Math.round(SUEZ_P.length / 4)]));
     bake(sz);
     landmark('suez', [LY.SUEZ_VIEW], 1.6, 3.0);
   }
@@ -1030,13 +1262,32 @@ export function buildWorld(scene) {
   [[-3, 40, 1.35, 0], [6, 54, -1.35, 2], [60, 99.4, 1.35, 4]].forEach(([a, b, lane, ph], i) => boatOn(live(PR.felucca(i % 2 ? '#fbe7c6' : '#f6f2e6', ['#2a8c84', '#b8403a', '#3f6fa8'][i])), a, b, lane, ph));
   boatOn(live(PR.cruiser()), 60, 90, -1.45, 1.3, 0.02);
   {
-    const ship = bake(live(PR.ship())); ship.scale.setScalar(0.72); scene.add(ship);
+    const ship = bake(live(PR.ship())); ship.scale.setScalar(0.6); scene.add(ship);
     if (ship.userData.anim) anims.push(ship.userData.anim);
-    const path = SUEZ_P.filter(p => waterAt(p) === 'canal'), n = path.length - 1;
+    // it sails the whole canal, from the open sea off Port Said out into the wide Red Sea, eases to a stop there, is
+    // turned round, and sails back. Through Lake Timsah it keeps to the east side, clear of the Suez dock's boats
+    const path = resample([LY.sw(-38.5, -34.4), ...SEA_P.map((p, i) => (SEA_B[i] ? seaSide(i, 1.15 * SEA_B[i]) : p)).filter(p => sOf(p) < 47)], 0.5);
+    const S = [0];
+    for (let i = 1; i < path.length; i++) S.push(S[i - 1] + ang(path[i - 1], path[i]) * R);
+    const LEN = S.at(-1), RUN = LEN / 0.55, TURN = 12, CYC = 2 * (RUN + TURN);
+    const at = (u, out) => {
+      let lo = 0, hi = S.length - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= u) lo = m; else hi = m; }
+      return out.copy(path[lo]).lerp(path[hi], (u - S[lo]) / Math.max(1e-6, S[hi] - S[lo])).normalize();
+    };
+    const _d = new V3(), _a = new V3(), _b = new V3();
     anims.push(t => {
-      const u = (Math.sin(t * 0.02) * 0.5 + 0.5) * n, i = Math.min(n - 1, Math.floor(u)), k = u - i;
-      const d = path[i].clone().lerp(path[i + 1], k).normalize(), fwd = Math.cos(t * 0.02) >= 0 ? path[i + 1] : path[i];
-      orient(ship, d, tangentToward(d, fwd), 0.02);
+      let k = (t + 60) % CYC;
+      const back = k >= RUN + TURN;
+      if (back) k -= RUN + TURN;
+      // gathering speed out of the turn and slowing into the next, the same average speed all the way
+      const x = Math.min(1, k / RUN), u0 = LEN * (x - Math.sin(2 * Math.PI * x) / (2 * Math.PI)), u = back ? LEN - u0 : u0;
+      at(Math.min(LEN, u), _d);
+      at(Math.max(0, Math.min(LEN, u - 0.3)), _a); at(Math.min(LEN, Math.max(0, u + 0.3)), _b);
+      const f = tangentToward(_a, _b);
+      if (back) f.negate();
+      if (k > RUN) f.applyAxisAngle(_d, Math.PI * smooth(0, 1, (k - RUN) / TURN));
+      orient(ship, _d, f, 0.02);
     });
   }
   {
@@ -1098,7 +1349,7 @@ export function buildWorld(scene) {
     if (solid) block(d, TREE_R[kind] * s);
   }
   const spaced = (d, a) => !placed.some(p => p.dot(d) > Math.cos(a));
-  const free = (d, m) => !waterAt(d) && !blocked(d, m) && !EXTRA_CLEAR(d);
+  const free = (d, m) => !waterAt(d) && !blocked(d, m) && !EXTRA_CLEAR(d) && !onRoad(d, 1.7);
   for (const [kind, d, s, lift] of EXTRA_T) if (free(d, 0.3)) plant(kind, d, s, lift);
   // groves round the oases and villages
   for (const [c, r, n] of groves) {
@@ -1116,6 +1367,8 @@ export function buildWorld(scene) {
     const d = s > LY.APEX_S ? LY.pos(s, (rnd() < 0.5 ? -1 : 1) * (LY.NILE_W + 0.6 + rnd() * rnd() * 6.5)) : LY.sw(s, -31 + rnd() * 30);
     const k = ground(d);
     if ((k !== 'farm' && k !== 'bank') || !free(d, 0.35) || !spaced(d, 1.5 * U)) continue;
+    // Philae's basin is kept open: only a few palms on its banks
+    if (Math.abs(s - LY.PHILAE_S) < LY.PHILAE_AS + 1 && rnd() < 0.75) continue;
     if (k === 'farm' && s > LY.APEX_S && rnd() < 0.35) continue;
     plant(rnd() < 0.88 ? 'palm' : 'fig', d, 0.8 + rnd() * 0.4);
   }
