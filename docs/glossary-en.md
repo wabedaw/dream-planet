@@ -180,6 +180,14 @@ Khan el-Khalili, Abu Simbel). Egyptian people's names in their common English fo
 | 前厅 / 国王墓室 / 五间减压室 / 石棺 | Antechamber / King's Chamber / five relieving chambers / granite coffin |
 | 通风道 / 竖井 / 大空洞 / 密封走廊 / 缪子 | shafts / Well Shaft / the Big Void / sealed corridor / muons |
 | 离地 N 米 / 地下 N 米 | N m up / N m underground |
+| 可以进去参观 / 离开神庙 / 看全景 / 进门 N 米 | Open to visitors / Leave the temple / Whole temple / N m inside |
+| 塔门 / 多柱厅 / 圣殿 / 圣船 / 圣湖 | pylon / hypostyle hall / sanctuary / sacred boat / Sacred Lake |
+| 公羊大道 / 塔哈尔卡的石柱 / 石头森林 / 凸浮雕 / 凹浮雕 | Avenue of Rams / Taharqa's Column / the Forest of Stone / raised relief / sunk relief |
+| 哈特谢普苏特方尖碑 / 圣船殿 / 节日大厅 / 植物园 / 大圣甲虫 | Hatshepsut's Obelisk / the Shrine of the Sacred Boat / Festival Hall / Botanical Garden / giant scarab |
+| 诞生殿 / 东柱廊 / 哈德良门 / 最后的象形文字 / 伊西斯圣殿 | Birth House / east colonnade / Hadrian's Gate / the Last Hieroglyphs / Sanctuary of Isis |
+| 阿布辛拜勒大神庙 / 国王巨像柱 / 卡迭石之战 / 储藏室 / 太阳奇迹 | Great Temple of Abu Simbel / the Giant Pillar Statues / Battle of Kadesh / storerooms / the Sun Miracle |
+| 奈菲尔塔利神庙 / 哈索尔柱 / 叉铃 / 神牛 | Temple of Nefertari / Hathor pillars / sistrum / the Hathor cow |
+| 环线公路 / 蒂姆萨赫湖 | desert loop road / Lake Timsah |
 | 卡纳克神庙 / 门农巨像 | Karnak Temple / Colossi of Memnon |
 | 菲莱神庙 / 努比亚村 / 阿斯旺高坝 | Philae Temple / Nubian Village / Aswan High Dam |
 | 阿布辛拜勒神庙 | Abu Simbel |
