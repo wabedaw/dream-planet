@@ -1,8 +1,10 @@
-# 梦想星球
+# 梦想星球 · Dream Planet
 
 一个给小朋友玩的 3D 职业体验小游戏。你在一颗小小的“新加坡星球”上走来走去，走进 8 个职业中心，读展板、和同事聊天、通过导师的测试，然后上岗体验一份工作，收集职业护照上的印章。
 
 **在线玩：<https://wabedaw.github.io/dream-planet/>**（电脑或平板的浏览器都可以，手机也能玩）
+
+游戏有中文和英文两种语言，默认是英文。在标题页右下角或“怎么玩”页面里可以切换；也可以在网址后面加 `?lang=zh`（中文）或 `?lang=en`（英文）。
 
 ## 8 个职业
 
@@ -25,6 +27,7 @@
 - 环岛公路、巴士站和巴士，可以坐车去别的地方
 - 白天 / 夜晚切换：晚上路灯、窗户和桥都会亮起来
 - 每完成一个职业，就能在晚上去滨海湾的烟花台放一场烟花
+- 星耀樟宜旁边的任意门：打开它，在星图上看看埃及、中国、美国、法国、日本、澳大利亚等别的星球（建造中，敬请期待）
 
 ## 怎么玩
 
@@ -60,8 +63,18 @@ python3 -m http.server 8000
 - `js/games.js`：各个职业的小游戏和测试
 - `js/night.js`、`js/fireworks.js`、`js/otters.js`：夜晚、烟花秀、水獭
 - `js/data.js`：职业、地标和知识内容
+- `js/portal.js`：任意门和星图
+- `js/i18n.js`、`js/people/en/`、`docs/glossary-en.md`：英文版（语言切换、英文人物对话、英文词表）
 - `docs/职业设计分析.md`：设计思路和每次更新的记录
 
 ## 说明
 
 游戏里的建筑参照新加坡的真实地标和公共场所设计，但没有使用任何公司、品牌的名字或标志。所有题目、对话和美术都是原创的。
+
+## English
+
+Dream Planet is a 3D career adventure for children. Walk around a little Singapore planet, step into 8 career centres, read the info boards, chat with colleagues, pass the mentor's test and try out each job's work stations. The Wonder Door beside Jewel Changi opens a star map of other planets that are still being built.
+
+**Play online: <https://wabedaw.github.io/dream-planet/>** (English by default; switch to Chinese with the 中文 button or add `?lang=zh` to the address).
+
+To run it on your own computer, start a local web server in the folder (`python3 -m http.server 8000`) and open <http://localhost:8000>.

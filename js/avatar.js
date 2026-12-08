@@ -2,16 +2,17 @@
 // Every part is a soft rounded form; details (collar, badge, cuffs, laces, straps, bangs)
 // carry the "made by hand" feel at the small size it is usually seen.
 import * as THREE from './three.js';
+import { LL } from './i18n.js';
 import { mesh, soft, vcOK, vcKey, vcMat, vcFill, vcAttrs } from './toon.js';
 
 export const LOOKS = {
   skin: ['#ffe3cf', '#f6c7a1', '#dda274', '#a96a40', '#6d4128'],
-  hair: [['short', '短发'], ['long', '长发'], ['bun', '丸子头'], ['spiky', '刺刺头'], ['none', '光头'], ['twin', '双马尾']],
+  hair: [['short', LL('短发', 'Short')], ['long', LL('长发', 'Long')], ['bun', LL('丸子头', 'Bun')], ['spiky', LL('刺刺头', 'Spiky')], ['none', LL('光头', 'Bald')], ['twin', LL('双马尾', 'Pigtails')]],
   hairColor: ['#2f2523', '#6e4027', '#c8743a', '#f2c84b', '#ea7aa0', '#5d6fe3'],
   outfit: ['#e8694f', '#2a9d8f', '#4a86e8', '#f2b632', '#9b6fe0', '#5aac5f'],
   pants: ['#34405e', '#4e3d31', '#2f5d57', '#6b7079', '#e9e2cf'],
   bag: ['#f29f3d', '#5468d4', '#4fb393', '#e5678c', '#efefe8'],
-  extra: [['none', '不戴'], ['glasses', '圆眼镜'], ['cap', '鸭舌帽'], ['helmet', '安全帽'], ['phones', '耳机'], ['clip', '小花发卡'], ['space', '太空头盔']],
+  extra: [['none', LL('不戴', 'None')], ['glasses', LL('圆眼镜', 'Glasses')], ['cap', LL('鸭舌帽', 'Cap')], ['helmet', LL('安全帽', 'Hard Hat')], ['phones', LL('耳机', 'Headphones')], ['clip', LL('小花发卡', 'Flower Clip')], ['space', LL('太空头盔', 'Space Helmet')]],
 };
 export const DEFAULT_LOOK = { skin: 1, hair: 0, hairColor: 1, outfit: 0, pants: 0, bag: 0, extra: 0 };
 

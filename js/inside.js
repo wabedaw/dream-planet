@@ -10,9 +10,12 @@ import { PEOPLE } from './people/index.js';
 import { state, save } from './state.js';
 import { sfx } from './audio.js';
 import { face, courseInfo } from './games.js';
+import { LL, EN } from './i18n.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+// 'an' before a vowel sound: an Aircraft Engineer, a Hawker
+const aOrAn = w => `${/^[aeiou]/i.test(w) ? 'an' : 'a'} ${w}`;
 const H = Math.PI / 2, CELL = 0.5, PR = 0.32, DOOR_W = 3.2, CORE = 3;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif';
@@ -74,9 +77,22 @@ function bust(look, bg) {
 }
 
 // ---------- textures for the boards and floor decals ----------
+// Chinese breaks between any two characters; text with spaces (English) breaks between words, and a word too long
+// for the line is still cut into pieces
 function wrapLines(x, text, maxW) {
   const out = []; let line = '';
-  for (const ch of text) { if (x.measureText(line + ch).width > maxW && line) { out.push(line); line = ch; } else line += ch; }
+  const fits = s => x.measureText(s).width <= maxW;
+  if (!EN || !/ /.test(text)) {
+    for (const ch of text) { if (!fits(line + ch) && line) { out.push(line); line = ch; } else line += ch; }
+  } else {
+    for (const word of text.split(/ +/)) {
+      const tryLine = line ? `${line} ${word}` : word;
+      if (fits(tryLine)) { line = tryLine; continue; }
+      if (line) out.push(line);
+      line = '';
+      for (const ch of word) { if (!fits(line + ch) && line) { out.push(line); line = ch; } else line += ch; }
+    }
+  }
   if (line) out.push(line);
   return out;
 }
@@ -85,11 +101,18 @@ function boardTexture(k, color) {
     x.fillStyle = '#fbf9f3'; x.fillRect(0, 0, w, h);
     x.fillStyle = color; x.fillRect(0, 0, w, 54);
     x.fillStyle = '#ffffff'; x.font = `900 26px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('知识展板', w / 2, 29);
+    x.fillText(LL('知识展板', 'Info Board'), w / 2, 29, w - 16);
     x.font = `92px ${EMOJI}`; x.fillText(k.icon, w / 2, 132);
-    x.fillStyle = '#1d3c44'; x.font = `900 30px ${FONT}`;
-    const lines = wrapLines(x, k.title, w - 36).slice(0, 2);
-    lines.forEach((l, i) => x.fillText(l, w / 2, 222 + (i - (lines.length - 1) / 2) * 38));
+    // the title takes at most two lines; a longer (English) title gets a smaller font rather than being cut off
+    let size = 30, lines;
+    for (;;) {
+      x.fillStyle = '#1d3c44'; x.font = `900 ${size}px ${FONT}`;
+      lines = wrapLines(x, k.title, w - 36);
+      if (lines.length <= 2 || size <= 20) break;
+      size -= 2;
+    }
+    lines = lines.slice(0, 2);
+    lines.forEach((l, i) => x.fillText(l, w / 2, 222 + (i - (lines.length - 1) / 2) * Math.round(size * 1.27)));
     x.fillStyle = tint(color, 0.6);
     for (let i = 0; i < 3; i++) x.fillRect(40, 270 + i * 13, w - 80 - i * 40, 6);
   });
@@ -99,7 +122,7 @@ function exitTexture() {
     x.fillStyle = '#2f8f4e'; x.fillRect(0, 0, w, h);
     x.strokeStyle = '#ffffff'; x.lineWidth = 8; x.strokeRect(10, 10, w - 20, h - 20);
     x.fillStyle = '#ffffff'; x.font = `900 50px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillText('出口 · 回到星球', w / 2, h / 2 + 3);
+    x.fillText(LL('出口 · 回到星球', 'Exit to Planet'), w / 2, h / 2 + 3, w - 50);
   });
 }
 function windowTexture(kind) {
@@ -425,7 +448,8 @@ export function createInside(ctx) {
     const c = careerOf(B.id);
     if (t.kind === 'npc') {
       const n = t.npc, d = n.data;
-      if (n.kind === 'mentor') return `<i class="m">★</i><b>${esc(d.name)}</b><small>职业导师</small>`;
+      const mentorTag = LL('职业导师', 'Mentor');
+      if (n.kind === 'mentor') return `<i class="m">★</i><b>${esc(d.name)}</b><small>${mentorTag}</small>`;
       if (n.kind === 'guest') return `<b>${esc(d.name)}</b><small>${esc(d.role)}</small>`;
       const done = c.s.includes(d.id);
       return `<i class="${done ? 'ok' : 'new'}">${done ? '✓' : '💬'}</i><b>${esc(d.name)}</b><small>${esc(d.role)}</small>`;
@@ -433,9 +457,10 @@ export function createInside(ctx) {
     if (t.kind === 'board') { const done = c.k.includes(t.k.id); return `<i class="${done ? 'ok' : 'new'}">${done ? '✓' : t.k.icon}</i><b>${esc(t.k.title)}</b>`; }
     if (t.kind === 'post') {
       const tr = trainOf(B.id), open = postOpen(B.id, t.i), done = tr[t.i] > 0;
-      return `<i class="${done ? 'ok' : open ? 'go' : 'lock'}">${done ? '✓' : open ? t.i + 1 : '🔒'}</i><b>${t.i < CORE ? `岗位 ${t.i + 1}` : '主管岗位'} · ${esc(t.c.rank)}</b><small>${esc(t.c.name)}</small>`;
+      const post = t.i < CORE ? LL(`岗位 ${t.i + 1}`, `Station ${t.i + 1}`) : LL('主管岗位', 'Supervisor');
+      return `<i class="${done ? 'ok' : open ? 'go' : 'lock'}">${done ? '✓' : open ? t.i + 1 : '🔒'}</i><b>${post} · ${esc(t.c.rank)}</b><small>${esc(t.c.name)}</small>`;
     }
-    return '<i class="go">↓</i><b>出口</b>';
+    return '<i class="go">↓</i><b>' + LL('出口', 'Exit') + '</b>';
   }
   function refreshLabels() {
     for (const t of B.labels) t.label.innerHTML = labelHTML(t);
@@ -469,29 +494,29 @@ export function createInside(ctx) {
     const c = careerOf(B.id), tr = trainOf(B.id), staff = PPL.staff, nK = PPL.knows.filter(k => c.k.includes(k.id)).length;
     const nS = staff.filter(s => c.s.includes(s.id)).length, nP = tr.filter(Boolean).length;
     return [
-      { n: '读完知识展板', v: `${nK}/${PPL.knows.length}`, done: nK >= PPL.knows.length },
-      { n: '和每位同事聊天', v: `${nS}/${staff.length}`, done: nS >= staff.length },
-      { n: '通过职业测试', v: c.pass ? `${c.t}/6 ✓` : `找${job.mentor.name}`, done: c.pass },
-      { n: '在各个岗位上班', v: `${nP}/4`, done: nP >= 4 },
+      { n: LL('读完知识展板', 'Read the info boards'), v: `${nK}/${PPL.knows.length}`, done: nK >= PPL.knows.length },
+      { n: LL('和每位同事聊天', 'Chat with every colleague'), v: `${nS}/${staff.length}`, done: nS >= staff.length },
+      { n: LL('通过职业测试', 'Pass the career test'), v: c.pass ? `${c.t}/6 ✓` : LL(`找${job.mentor.name}`, `See ${job.mentor.name}`), done: c.pass },
+      { n: LL('在各个岗位上班', 'Work at every station'), v: `${nP}/4`, done: nP >= 4 },
     ];
   }
   function nextTarget() {
     const c = careerOf(B.id), st = steps(), cur = st.findIndex(s => !s.done);
     const nearest = list => list.sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
-    if (cur === 0) return { t: nearest(B.targets.filter(t => t.kind === 'board' && !c.k.includes(t.k.id))), label: '带我去展板' };
-    if (cur === 1) return { t: nearest(B.targets.filter(t => t.kind === 'npc' && t.npc.kind === 'staff' && !c.s.includes(t.npc.data.id))), label: '带我找同事' };
-    if (cur === 2) return { t: B.mentor.t, label: `去找${job.mentor.name}` };
+    if (cur === 0) return { t: nearest(B.targets.filter(t => t.kind === 'board' && !c.k.includes(t.k.id))), label: LL('带我去展板', 'Take me to a board') };
+    if (cur === 1) return { t: nearest(B.targets.filter(t => t.kind === 'npc' && t.npc.kind === 'staff' && !c.s.includes(t.npc.data.id))), label: LL('带我找同事', 'Take me to a colleague') };
+    if (cur === 2) return { t: B.mentor.t, label: LL(`去找${job.mentor.name}`, `Go to ${job.mentor.name}`) };
     if (cur === 3) {
       const tr = trainOf(B.id), i = [0, 1, 2, 3].find(k => !tr[k] && postOpen(B.id, k));
-      if (i != null) return { t: B.targets.find(t => t.kind === 'post' && t.i === i), label: i < CORE ? `去岗位 ${i + 1}` : '去主管岗位' };
+      if (i != null) return { t: B.targets.find(t => t.kind === 'post' && t.i === i), label: i < CORE ? LL(`去岗位 ${i + 1}`, `Go to Station ${i + 1}`) : LL('去主管岗位', 'Go to Supervisor') };
     }
-    return { t: B.targets.find(t => t.kind === 'exit'), label: '任务完成 · 离开' };
+    return { t: B.targets.find(t => t.kind === 'exit'), label: LL('任务完成 · 离开', 'All done · Leave') };
   }
   function renderTask() {
     const st = steps(), cur = st.findIndex(s => !s.done), nt = nextTarget();
     $('#itPlace').textContent = job.place;
     $('#itCount').textContent = `${st.filter(s => s.done).length} / 4`;
-    $('#itTitle').textContent = cur < 0 ? `你已经是一名${job.job}啦！` : `成为一名${job.job}`;
+    $('#itTitle').textContent = cur < 0 ? LL(`你已经是一名${job.job}啦！`, `You're ${aOrAn(job.job)} now!`) : LL(`成为一名${job.job}`, `Become ${aOrAn(job.job)}`);
     $('#itSteps').innerHTML = st.map((s, i) => `<li class="${s.done ? 'done' : ''}${i === cur ? ' cur' : ''}"><i>${s.done ? '✓' : i + 1}</i><span>${s.n}</span><em>${s.v}</em></li>`).join('');
     $('#itGo').textContent = nt.label;
     $('#itGo').classList.toggle('go-arrow', true);
@@ -501,7 +526,8 @@ export function createInside(ctx) {
   const talk = { t: null, t0: 0 };
   const panel = $('#talk');
   function show(head, say, opts) {
-    panel.innerHTML = `<div class="tk-head">${head}<button class="x" id="tkX" aria-label="关闭">×</button></div><div class="tk-say" id="tkSay">${say}</div><div class="tk-opts" id="tkOpts">${opts}</div>`;
+    const close = LL('关闭', 'Close');
+    panel.innerHTML = `<div class="tk-head">${head}<button class="x" id="tkX" aria-label="${close}">×</button></div><div class="tk-say" id="tkSay">${say}</div><div class="tk-opts" id="tkOpts">${opts}</div>`;
     panel.classList.remove('hidden');
     document.body.classList.add('talking');
     $('#tkX').onclick = () => { sfx.click(); closeTalk(); };
@@ -525,8 +551,11 @@ export function createInside(ctx) {
       c.s.push(d.id); save();
       ctx.addPoints(3);
       sfx.friend();
-      ctx.toast(`认识了新同事：${d.name}（${d.role}）+3 梦想值`, 2600);
-      if (PPL.staff.every(s => c.s.includes(s.id))) setTimeout(() => ctx.toast(`大楼里的同事你都认识啦！${PPL.knows.every(k => c.k.includes(k.id)) ? `去找${job.mentor.name}参加职业测试吧。` : '别忘了看完知识展板。'}`, 3400), 2800);
+      ctx.toast(LL(`认识了新同事：${d.name}（${d.role}）+3 梦想值`, `New colleague: ${d.name} (${d.role}) +3 Dream Points`), 2600);
+      const allRead = PPL.knows.every(k => c.k.includes(k.id));
+      if (PPL.staff.every(s => c.s.includes(s.id))) setTimeout(() => ctx.toast(allRead
+        ? LL(`大楼里的同事你都认识啦！去找${job.mentor.name}参加职业测试吧。`, `You've met everyone in the building! Go and see ${job.mentor.name} for the career test.`)
+        : LL('大楼里的同事你都认识啦！别忘了看完知识展板。', "You've met everyone in the building! Don't forget to read all the info boards."), 3400), 2800);
       renderTask(); refreshLabels();
     } else sfx.talk(n.voice);
     const seen = (c.q[d.id] = c.q[d.id] || []);
@@ -537,7 +566,8 @@ export function createInside(ctx) {
       if (first) { seen.push(k); save(); ctx.addPoints(1); }
       sfx.talk(n.voice);
       const all = seen.length === d.qa.length;
-      sayAgain(`<p><em class="q">“${esc(d.qa[k][0])}”</em>${esc(d.qa[k][1])}${first ? ' <i class="plus">+1</i>' : ''}</p>${all && first ? `<p class="tk-done">✓ 你已经了解了${esc(d.name)}的工作！</p>` : ''}`);
+      const doneMsg = LL(`✓ 你已经了解了${esc(d.name)}的工作！`, `✓ Now you know all about ${esc(d.name)}'s job!`);
+      sayAgain(`<p><em class="q">“${esc(d.qa[k][0])}”</em>${esc(d.qa[k][1])}${first ? ' <i class="plus">+1</i>' : ''}</p>${all && first ? `<p class="tk-done">${doneMsg}</p>` : ''}`);
       $('#tkOpts').innerHTML = qs() + (all ? nextStaffBtn() : '');
       panel.querySelector(`.tq[data-k="${k}"]`).classList.add('on');
       bindQ(onQ);
@@ -546,7 +576,7 @@ export function createInside(ctx) {
   }
   function nextStaffBtn() {
     const c = careerOf(B.id), left = PPL.staff.filter(s => !c.s.includes(s.id));
-    return left.length ? `<button class="tk-go" data-go="staff">下一位同事 ↗</button>` : '';
+    return left.length ? '<button class="tk-go" data-go="staff">' + LL('下一位同事 ↗', 'Next colleague ↗') + '</button>' : '';
   }
   // question buttons, plus the little "take me to the next one" buttons
   function bindQ(fn) {
@@ -559,7 +589,7 @@ export function createInside(ctx) {
     const c = careerOf(B.id), d = n.data;
     if (!c.g.includes(d.id)) { c.g.push(d.id); save(); ctx.addPoints(2); }
     sfx.talk(n.voice);
-    show(headHTML(bust(d.look, '#efe5c3'), esc(d.name), esc(d.role)), `<p>${esc(d.lines[0])}</p>`, `<button class="tq">再聊聊</button>`);
+    show(headHTML(bust(d.look, '#efe5c3'), esc(d.name), esc(d.role)), `<p>${esc(d.lines[0])}</p>`, '<button class="tq">' + LL('再聊聊', 'Tell me more') + '</button>');
     panel.querySelector('.tq').onclick = e => {
       sfx.talk(n.voice);
       sayAgain(`<p>${esc(d.lines[1])}</p>`);
@@ -571,15 +601,18 @@ export function createInside(ctx) {
     const c = careerOf(B.id), k = t.k, fresh = !c.k.includes(k.id);
     if (fresh) {
       c.k.push(k.id); save(); ctx.addPoints(2);
-      if (PPL.knows.every(x => c.k.includes(x.id))) setTimeout(() => ctx.toast('四块知识展板都读完啦！+2 梦想值'), 400);
+      if (PPL.knows.every(x => c.k.includes(x.id))) setTimeout(() => ctx.toast(LL('四块知识展板都读完啦！+2 梦想值', "You've read all four info boards! +2 Dream Points")), 400);
       renderTask(); refreshLabels();
     }
     sfx.page();
     const room = B.roomAt(t.x, t.z);
     const left = PPL.knows.filter(x => !c.k.includes(x.id)).length;
-    show(headHTML(`<span class="tk-icon" style="--jc:${job.color}">${k.icon}</span>`, esc(k.title), `知识展板 · ${room ? room[0] : job.place}`),
+    const readBtn = fresh ? LL('读完了 +2', 'Done +2') : LL('知道了', 'Got it');
+    const nextBtn = left ? '<button class="tk-go" data-go="board">' + LL('下一块展板 ↗', 'Next board ↗') + '</button>' : '';
+    const where = LL('知识展板', 'Info board') + ' · ' + (room ? room[0] : job.place);
+    show(headHTML(`<span class="tk-icon" style="--jc:${job.color}">${k.icon}</span>`, esc(k.title), where),
       `<p>${esc(k.text)}</p><p class="tk-fact">${esc(k.fact)}</p>`,
-      `<button class="tq on" data-close>${fresh ? '读完了 +2' : '知道了'}</button>${left ? '<button class="tk-go" data-go="board">下一块展板 ↗</button>' : ''}`);
+      `<button class="tq on" data-close>${readBtn}</button>${nextBtn}`);
     panel.querySelector('[data-close]').onclick = () => { sfx.click(); closeTalk(); };
     bindGo();
   }
@@ -588,14 +621,17 @@ export function createInside(ctx) {
     const c = careerOf(B.id), st = steps(), M = job.mentor;
     if (!st[0].done || !st[1].done) {
       const need = [];
-      if (!st[0].done) need.push(`读完大楼里的知识展板（${st[0].v}）`);
-      if (!st[1].done) need.push(`和这里的每位同事聊聊天（${st[1].v}）`);
-      return `${esc(M.hello)}<br><b class="tk-need">想参加职业测试，先去${need.join('，再')}。</b>`;
+      if (!st[0].done) need.push(LL(`读完大楼里的知识展板（${st[0].v}）`, `read the info boards in the building (${st[0].v})`));
+      if (!st[1].done) need.push(LL(`和这里的每位同事聊聊天（${st[1].v}）`, `chat with each colleague here (${st[1].v})`));
+      const todo = LL(`想参加职业测试，先去${need.join('，再')}。`, `To take the career test, first ${need.join(', then ')}.`);
+      return `${esc(M.hello)}<br><b class="tk-need">${todo}</b>`;
     }
-    if (!c.pass) return `准备好了吗？你已经看完了展板，也认识了大家。职业测试一共 6 题，答对 4 题就算通过。通过后，就能去各个岗位上班啦！`;
+    if (!c.pass) return LL('准备好了吗？你已经看完了展板，也认识了大家。职业测试一共 6 题，答对 4 题就算通过。通过后，就能去各个岗位上班啦！',
+      "Ready? You've read the boards and met everyone. The career test has 6 questions: get 4 right to pass. Then you can start work at the stations!");
     const nt = nextTarget();
-    if (nt.t && nt.t.kind === 'post') return `测试通过啦！下一个岗位是「${esc(nt.t.c.rank)}」，任务是：${esc(nt.t.c.task)}`;
-    return `你已经在每个岗位上都工作过了，真了不起！随时可以回来再练一练，把成绩练到「优秀」。`;
+    if (nt.t && nt.t.kind === 'post') return LL(`测试通过啦！下一个岗位是「${esc(nt.t.c.rank)}」，任务是：${esc(nt.t.c.task)}`, `You passed the test! Your next station is “${esc(nt.t.c.rank)}”. Your task: ${esc(nt.t.c.task)}`);
+    return LL('你已经在每个岗位上都工作过了，真了不起！随时可以回来再练一练，把成绩练到「优秀」。',
+      "You've worked at every station. Amazing! Come back any time to practise and get to “Excellent”.");
   }
   function openMentor() {
     const c = careerOf(B.id), st = steps(), M = job.mentor, ready = st[0].done && st[1].done;
@@ -603,16 +639,18 @@ export function createInside(ctx) {
     const asked = (state.asked = state.asked || {})[job.id] = (state.asked[job.id] || []);
     const grad = trainOf(B.id).slice(0, CORE).every(Boolean);
     const nt = nextTarget(), toPost = c.pass && nt.t && nt.t.kind === 'post';
+    const testBtn = c.pass ? LL('再考一次职业测试', 'Retake the test') : LL('参加职业测试', 'Take the career test');
+    const fileBtn = LL('职业档案', 'Career file'), certBtn = LL('结业证书', 'Certificate'), askWho = LL(`问问${esc(M.name)}：`, `Ask ${esc(M.name)}:`);
     const opts = () => `
       <div class="tk-acts">
-        <button class="tk-btn lime" id="tkTest"${ready ? '' : ' disabled'}>${c.pass ? '再考一次职业测试' : '参加职业测试'}${ready ? '' : ' 🔒'}</button>
+        <button class="tk-btn lime" id="tkTest"${ready ? '' : ' disabled'}>${testBtn}${ready ? '' : ' 🔒'}</button>
         ${toPost ? `<button class="tk-btn" id="tkPost">${nt.label} ↗</button>` : ''}
-        <button class="tk-btn ghost" id="tkFile">职业档案</button>
-        ${grad ? '<button class="tk-btn ghost" id="tkCert">结业证书</button>' : ''}
+        <button class="tk-btn ghost" id="tkFile">${fileBtn}</button>
+        ${grad ? `<button class="tk-btn ghost" id="tkCert">${certBtn}</button>` : ''}
       </div>
-      <p class="tk-sub">问问${esc(M.name)}：</p>
+      <p class="tk-sub">${askWho}</p>
       ${job.ask.map(([q], k) => `<button class="tq${asked.includes(k) ? ' seen' : ''}" data-k="${k}">${esc(q)}</button>`).join('')}`;
-    show(headHTML(face(M.kind, M.fur, true), esc(M.name), esc(M.role), '<em class="tk-tag">职业导师</em>'), `<p>${mentorSay()}</p>`, opts());
+    show(headHTML(face(M.kind, M.fur, true), esc(M.name), esc(M.role), '<em class="tk-tag">' + LL('职业导师', 'Mentor') + '</em>'), `<p>${mentorSay()}</p>`, opts());
     const bind = () => {
       $('#tkTest').onclick = () => { sfx.click(); closeTalk(); startTest(); };
       if ($('#tkPost')) $('#tkPost').onclick = () => { sfx.click(); closeTalk(); guideNext(); };
@@ -643,7 +681,7 @@ export function createInside(ctx) {
   function startTest() {
     const c = careerOf(B.id);
     const items = [
-      ...PPL.knows.map(k => ({ ...k.q, src: `知识展板《${k.title}》` })),
+      ...PPL.knows.map(k => ({ ...k.q, src: LL(`知识展板《${k.title}》`, `Info board: “${k.title}”`) })),
       ...PPL.staff.map(s => ({ ...s.q, src: `${s.name} · ${s.role}` })),
     ];
     ctx.openTest(job, items, { reward: c.pass ? 0 : 15 }, res => {
@@ -657,10 +695,12 @@ export function createInside(ctx) {
     });
   }
   function work(t) {
-    if (!clearedFor(B.id)) { sfx.bad(); ctx.toast(`先通过职业测试，才能上岗哦！去找${job.mentor.name}。`, 3200); return; }
+    if (!clearedFor(B.id)) { sfx.bad(); ctx.toast(LL(`先通过职业测试，才能上岗哦！去找${job.mentor.name}。`, `Pass the career test before you start work! Go and see ${job.mentor.name}.`), 3200); return; }
     if (!postOpen(B.id, t.i)) {
       sfx.bad();
-      ctx.toast(t.i < CORE ? `先完成「岗位 ${t.i}：${courseInfo(B.id)[t.i - 1].rank}」，才能来这里。` : '拿到结业证书（完成前三个岗位）后，才能当主管哦。', 3200);
+      ctx.toast(t.i < CORE
+        ? LL(`先完成「岗位 ${t.i}：${courseInfo(B.id)[t.i - 1].rank}」，才能来这里。`, `Finish “Station ${t.i}: ${courseInfo(B.id)[t.i - 1].rank}” first, then come here.`)
+        : LL('拿到结业证书（完成前三个岗位）后，才能当主管哦。', 'Get your graduation certificate (finish the first three stations) before you can be the supervisor.'), 3200);
       return;
     }
     me.yaw = t.ry;
@@ -670,7 +710,7 @@ export function createInside(ctx) {
     renderTask(); refreshLabels();
     if (res && res.go != null) {
       const t = B.targets.find(x => x.kind === 'post' && x.i === res.go);
-      if (t) { ctx.toast(`下一个岗位：${t.c.rank}。跟着箭头走过去吧！`, 2600); guideTo(t); }
+      if (t) { ctx.toast(LL(`下一个岗位：${t.c.rank}。跟着箭头走过去吧！`, `Next station: ${t.c.rank}. Follow the arrow!`), 2600); guideTo(t); }
     }
   }
 
@@ -685,7 +725,7 @@ export function createInside(ctx) {
   function guideTo(t, doAct = true) {
     if (!t) return;
     const p = findPath(me.x, me.z, goalFor(t));
-    if (!p) { ctx.toast('这里走不过去，换个方向试试。', 1800); return; }
+    if (!p) { ctx.toast(LL('这里走不过去，换个方向试试。', "Can't get through here. Try another way."), 1800); return; }
     if (t.kind === 'post' && freeAt(B, t.x, t.z, PR)) p.push({ x: t.x, z: t.z });
     me.path = p; me.pend = doAct ? t : null; me.stuckT = 0; me.auto = true;
     beacon.visible = true; dest.visible = false;
@@ -828,14 +868,15 @@ export function createInside(ctx) {
     const t = near, c = careerOf(B.id);
     el.style.setProperty('--jc', job.color);
     let icon, title, sub, btn;
-    if (t.kind === 'board') { icon = t.k.icon; title = t.k.title; sub = c.k.includes(t.k.id) ? '知识展板 · 已读 ✓' : '知识展板'; btn = '阅读'; }
+    if (t.kind === 'board') { icon = t.k.icon; title = t.k.title; sub = c.k.includes(t.k.id) ? LL('知识展板 · 已读 ✓', 'Info board · Read ✓') : LL('知识展板', 'Info board'); btn = LL('阅读', 'Read'); }
     else if (t.kind === 'post') {
       const open = postOpen(B.id, t.i), done = trainOf(B.id)[t.i] > 0;
-      icon = done ? '✓' : open ? t.i + 1 : '🔒'; title = `${t.i < CORE ? `岗位 ${t.i + 1}` : '主管岗位'} · ${t.c.rank}`; sub = `${t.c.name}${done ? ' · 已上岗 ✓' : open ? '' : ' · 还没解锁'}`; btn = done ? '再上一次岗' : '上岗工作';
-    } else if (t.kind === 'exit') { icon = '🚪'; title = '出口'; sub = '回到星球上继续探索'; btn = '离开大楼'; }
+      const post = t.i < CORE ? LL(`岗位 ${t.i + 1}`, `Station ${t.i + 1}`) : LL('主管岗位', 'Supervisor');
+      icon = done ? '✓' : open ? t.i + 1 : '🔒'; title = `${post} · ${t.c.rank}`; sub = t.c.name + (done ? LL(' · 已上岗 ✓', ' · Done ✓') : open ? '' : LL(' · 还没解锁', ' · Locked')); btn = done ? LL('再上一次岗', 'Work again') : LL('上岗工作', 'Start work');
+    } else if (t.kind === 'exit') { icon = '🚪'; title = LL('出口', 'Exit'); sub = LL('回到星球上继续探索', 'Go back out and explore the planet'); btn = LL('离开大楼', 'Leave building'); }
     else {
       const n = t.npc, d = n.data;
-      icon = n.kind === 'mentor' ? '★' : '💬'; title = d.name; sub = n.kind === 'mentor' ? '职业导师 · 职业测试' : d.role; btn = n.kind === 'mentor' ? '找导师' : '聊天';
+      icon = n.kind === 'mentor' ? '★' : '💬'; title = d.name; sub = n.kind === 'mentor' ? LL('职业导师 · 职业测试', 'Mentor · Career test') : d.role; btn = n.kind === 'mentor' ? LL('找导师', 'Talk') : LL('聊天', 'Chat');
     }
     $('#promptText').innerHTML = `<i class="em">${icon}</i><span><b>${esc(title)}</b><small>${esc(sub)}</small></span>`;
     $('#promptBtn').innerHTML = `${btn} <kbd>E</kbd>`;
@@ -950,7 +991,7 @@ export function createInside(ctx) {
     const c = careerOf(j.id);
     if (!c.seen) {
       c.seen = true; save();
-      setTimeout(() => ctx.toast(`欢迎来到${job.place}！左上角是你的职业任务：读展板、和同事聊天、通过测试，然后上岗。`, 5200), 700);
+      setTimeout(() => ctx.toast(LL(`欢迎来到${job.place}！左上角是你的职业任务：读展板、和同事聊天、通过测试，然后上岗。`, `Welcome to ${job.place}! Your career tasks are at the top left: read the boards, chat with colleagues, pass the test, then start work.`), 5200), 700);
     }
   }
   function leave() {
@@ -976,7 +1017,7 @@ export function createInside(ctx) {
     updateLabels();
     if ((whereT -= dt) <= 0) {
       whereT = 0.3;
-      const r = B.roomAt(me.x, me.z), name = r ? r[0] : '走廊';
+      const r = B.roomAt(me.x, me.z), name = r ? r[0] : LL('走廊', 'Corridor');
       if ($('#whereText').textContent !== name) $('#whereText').textContent = name;
     }
   }

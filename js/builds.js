@@ -1,6 +1,7 @@
 // Model builders for the Singapore planet: career centres, landmarks, homes, transport.
 // Every builder works in a local frame (y up, +z = front) and returns a THREE.Group.
 import * as THREE from './three.js';
+import { LL } from './i18n.js';
 import { mat, mesh, soft, vcOK, vcKey, vcMat, vcFill, vcAttrs } from './toon.js';
 import { lumpy } from './nature.js';
 
@@ -244,7 +245,7 @@ export function airport(c, A) {
     P(g, box(RW - 0.3, 0.06, 0.16), '#e4eef5', cx, RY + 0.06, z);
     P(g, box(RW - 0.3, 0.03, 0.05), '#8fb3c9', cx, RY + 0.1, z);
   }
-  sign(g, '樟宜机场 · 出发', 2.2, 0.26, 0, RY - 0.02, RZ1 + 0.03, { bg: '#24364a', fg: '#ffffff' });
+  sign(g, LL('樟宜机场 · 出发', 'Changi Airport · Departures'), 2.2, 0.26, 0, RY - 0.02, RZ1 + 0.03, { bg: '#24364a', fg: '#ffffff' });
   // the control tower: a white shaft with a blue window slot, then flared decks, window bands, the cab and the radome
   const tw = new THREE.Group(); tw.position.set(-2.45, 0, -0.35); g.add(tw);
   P(tw, cyl(0.19, 0.25, 4.6, 14), WHITE, 0, 0.12 + 2.3, 0);
@@ -340,7 +341,7 @@ export function hospital(c, A) {
   // the entrance: a porch roof on two pairs of columns, the name on the cornice
   P(g, box(1.4, 0.1, 0.75), WHITE, 0, 1.35, Z + D / 2 + 0.3);
   for (const sx of [-0.55, 0.55]) P(g, cyl(0.06, 0.07, 1.15, 8), WHITE, sx, 0.78, Z + D / 2 + 0.6);
-  sign(g, '中心医院', 1.5, 0.24, 0, 0.2 + H + 0.13, Z + D / 2 + 0.085, { bg: '#ffffff', fg: '#2f5966' });
+  sign(g, LL('中心医院', 'Central Hospital'), 1.5, 0.24, 0, 0.2 + H + 0.13, Z + D / 2 + 0.085, { bg: '#ffffff', fg: '#2f5966' });
   P(g, box(0.4, 0.4, 0.03), c, 0, 1.6, Z + D / 2 + 0.68);
   P(g, box(0.12, 0.32, 0.035), '#ffffff', 0, 1.6, Z + D / 2 + 0.69); P(g, box(0.32, 0.12, 0.035), '#ffffff', 0, 1.6, Z + D / 2 + 0.69);
   // covered walkways out to the sides
@@ -441,7 +442,7 @@ export function hawker(c, A) {
     P(pg, new THREE.ExtrudeGeometry(gab, { depth: 0.02, bevelEnabled: false }), '#fbf6ea', 0, 1.7, 0.41, { s: [0.86, 0.82, 1] });
     void pd;
   }
-  sign(g, '小贩中心', 1.05, 0.3, 0, 1.38, 2.78, { bg: '#fffaf0', fg: '#b4472f', border: c });
+  sign(g, LL('小贩中心', 'Hawker Centre'), 1.05, 0.3, 0, 1.38, 2.78, { bg: '#fffaf0', fg: '#b4472f', border: c });
   // satay street: two grills with smoke, tables and blue stools
   const steam = live(new THREE.Group()); g.add(steam);
   const puffs = [];
@@ -531,7 +532,7 @@ export function astar(c, A) {
   for (const x of [-0.55, 0.75]) P(g, cyl(0.03, 0.03, 1.0, 6), WHITE, x, 0.72, 1.17);
   P(g, box(0.56, 0.78, 0.03), '#1f3346', 0.1, 0.6, 0.64);
   P(g, box(0.02, 0.78, 0.035), '#c9d4de', 0.1, 0.6, 0.645);
-  sign(g, '新加坡科技研究局', 1.5, 0.17, 0.1, 1.36, 1.225, { bg: '#ffffff', fg: '#1d3f8f' });
+  sign(g, LL('新加坡科技研究局', 'A*STAR'), 1.5, 0.17, 0.1, 1.36, 1.225, { bg: '#ffffff', fg: '#1d3f8f' });
   sign(g, 'A*STAR', 1.3, 0.36, 1.35, TOP - 0.5, TZ + TD / 2 + 0.01, { bg: '#ffffff', fg: '#1d3f8f' });
   // the career's sign: a glowing code screen floating over the roof garden
   const scr = live(new THREE.Group()); scr.position.set(-1.775, 2.05, 1.1); g.add(scr);
@@ -572,7 +573,7 @@ export function newater(c, A) {
   });
   P(g, box(3.0, 1.4, 1.4), soft({ map: panels, roughness: 0.7 }), -0.9, 0.9, -1.15);
   P(g, box(3.06, 0.08, 1.46), '#cfd6da', -0.9, 1.62, -1.15);
-  sign(g, '新生水厂', 1.3, 0.3, -0.2, 1.15, -0.445, { bg: WHITE, fg: BLUE });
+  sign(g, LL('新生水厂', 'NEWater Plant'), 1.3, 0.3, -0.2, 1.15, -0.445, { bg: WHITE, fg: BLUE });
   // wavy roof: a silver sheet that rises and dips like flowing water, held on slim white posts
   const wave = x => 1.86 + 0.13 * Math.sin(x * 2.4 + 0.6) + 0.05 * Math.sin(x * 5.1);
   const sh = new THREE.Shape(), X0 = -2.55, X1 = 0.75, N = 28;
@@ -605,7 +606,7 @@ export function newater(c, A) {
     for (let k = 0; k < 6; k++) P(g, box(0.12, 0.02, 0.02), '#9aa5af', x + r + 0.03, 0.35 + k * h / 6.5, z);
     if (label) sign(g, label, r * 1.1, 0.22, x, 0.2 + h * 0.48, z + r + 0.005, { bg: '#f6f7f8', fg: BLUE });
   };
-  tank(1.6, -1.6, 0.7, 1.7, '新生水');
+  tank(1.6, -1.6, 0.7, 1.7, LL('新生水', 'NEWater'));
   tank(1.85, -0.3, 0.48, 1.2);
   rod(g, new V3(0.6, 0.55, -1.25), new V3(1.0, 0.55, -1.45), 0.06, BLUE);
   rod(g, new V3(1.6, 0.4, -0.95), new V3(1.75, 0.4, -0.7), 0.05, BLUE);
@@ -645,7 +646,7 @@ export function raffles(c, A) {
   P(st, cyl(0.06, 0.06, 0.04, 12), '#c9a54a', 0, 1.0, 0.35, { rx: Math.PI / 2 });
   P(st, new THREE.ConeGeometry(0.05, 0.3, 6), '#ffffff', 0, 1.36, -0.03);
   for (const x of [-0.6, 0.6]) P(st, new THREE.ConeGeometry(0.035, 0.18, 6), '#ffffff', x, 0.9, 0.3);
-  sign(st, '地铁站', 0.42, 0.11, 0, 0.6, 0.255, { bg: '#ffffff', fg: '#c0392b' });
+  sign(st, LL('地铁站', 'MRT'), 0.42, 0.11, 0, 0.6, 0.255, { bg: '#ffffff', fg: '#c0392b' });
   // a bronze sculpture on the lawn
   P(g, cyl(0.12, 0.14, 0.2, 10), '#9a9a92', 1.05, 0.35, 0.6);
   P(g, new THREE.TorusGeometry(0.2, 0.05, 6, 16, Math.PI * 1.5), '#8a6a3a', 1.05, 0.62, 0.6, { ry: 0.6 });
@@ -673,7 +674,7 @@ export function raffles(c, A) {
   P(g, box(2.3, 0.1, 0.9), '#ffffff', -0.2, 1.45, -0.85);
   P(g, box(1.9, 0.75, 0.04), glassMat('#a8cbe0', '#5f87a6', 3), -0.2, 0.62, -0.44);
   P(g, box(0.5, 0.62, 0.05), '#2b3a55', -0.2, 0.55, -0.42);
-  sign(g, '莱佛士坊分行', 1.7, 0.26, -0.2, 1.17, -0.43, { bg: '#2b3a55', fg: '#ffd27a' });
+  sign(g, LL('莱佛士坊分行', 'Raffles Place Branch'), 1.7, 0.26, -0.2, 1.17, -0.43, { bg: '#2b3a55', fg: '#ffd27a' });
   // the career's gold coin turns above the square
   const coin = live(new THREE.Group()); coin.position.set(0, 3.3, 0.4); g.add(coin);
   const gold = soft({ color: '#ffcf3f', emissive: '#7a5200', emissiveIntensity: 0.35 });
@@ -906,7 +907,7 @@ export function mbs() {
   P(g, box(1.2, 0.64, 0.05), '#2c4a5a', 0, 0.32, -1.23);
   P(g, box(1.9, 0.06, 0.8), '#f4f4f0', 0, 0.78, -1.6);
   for (const x of [-0.85, 0.85]) P(g, cyl(0.03, 0.03, 0.76, 6), '#f4f4f0', x, 0.38, -1.95);
-  sign(g, '酒店大堂', 1.0, 0.24, 0, 0.94, -1.96, { ry: Math.PI, bg: '#3559b8', fg: '#ffffff' });
+  sign(g, LL('酒店大堂', 'Hotel Lobby'), 1.0, 0.24, 0, 0.94, -1.96, { ry: Math.PI, bg: '#3559b8', fg: '#ffffff' });
   // the SkyPark: a long, ship-like deck with a cantilever past the left tower
   const XL = -6.95, XR = 5.0, N = 48, top = [], bot = [];
   const under = x => x < -4.6 ? -0.06 - 0.66 * ((x - XL) / (-4.6 - XL)) ** 0.7
@@ -1177,7 +1178,7 @@ export function esplanade(A, o = {}) {
   P(g, box(0.6, 0.48, 0.04), '#2b3446', 0.55, 0.2, 2.27);
   P(g, box(0.025, 0.46, 0.05), WHITE, 0.55, 0.2, 2.27);
   P(g, box(1.3, 0.04, 0.42), CANOPY, 0.55, 0.47, 2.44, { rx: -0.12 });
-  sign(g, '艺术展览', 0.9, 0.18, 0.55, 0.6, 2.26, { bg: '#a04fc9', fg: '#ffffff' });
+  sign(g, LL('艺术展览', 'Art Show'), 0.9, 0.18, 0.55, 0.6, 2.26, { bg: '#a04fc9', fg: '#ffffff' });
   // the outdoor stage on the waterfront: a round stage under two white sails, held up by leaning masts and cables
   const st = new THREE.Group(); st.position.set(2.85, 0, 2.55); st.rotation.y = -0.35; g.add(st);
   P(st, cyl(0.66, 0.7, 0.22, 28), '#efe9dc', 0, -0.02, 0);
@@ -1420,7 +1421,7 @@ export function hill(grass = '#4c8a3b') {
   P(g, new THREE.SphereGeometry(3.7, 40, 14, 0, Math.PI * 2, 0, Math.PI / 2), grass, 0, -0.35, 0, { s: [1, 0.62, 1] });
   P(g, box(0.34, 0.7, 0.34), '#bdb5a3', 0, 2.1, 0);
   P(g, cyl(0.03, 0.03, 0.9, 6), '#6b5a48', 0.3, 2.3, 0.1);
-  sign(g, '163 米', 0.62, 0.3, 0.3, 2.6, 0.12, { bg: '#2f6b3a', fg: '#ffffff', double: true });
+  sign(g, LL('163 米', '163 m'), 0.62, 0.3, 0.3, 2.6, 0.12, { bg: '#2f6b3a', fg: '#ffffff', double: true });
   return g;
 }
 export const hillHeight = rho => Math.max(0, 3.7 * 0.62 * Math.sqrt(Math.max(0, 1 - (rho / 3.7) ** 2)) - 0.35);
@@ -1507,7 +1508,7 @@ export function bus() {
   P(g, box(1.0, 0.42, 0.03), '#24333a', 0, 1.9, 2.105);
   P(g, box(1.17, 0.08, 4.22), '#f3f3f0', 0, 2.25, 0);
   P(g, box(1.17, 0.2, 4.22), '#e9eef0', 0, 0.38, 0);
-  sign(g, '环岛线', 0.8, 0.18, 0, 2.15, 2.115, { bg: '#111', fg: '#ffb63c', glow: 0.6 });
+  sign(g, LL('环岛线', 'Ring Line'), 0.8, 0.18, 0, 2.15, 2.115, { bg: '#111', fg: '#ffb63c', glow: 0.6 });
   for (const s of [-1, 1]) {
     P(g, box(0.16, 0.1, 0.03), glowMat('#fff6d8', 0.9), 0.42 * s, 0.55, 2.11, { noShadow: true });
     for (const z of [-1.35, 1.35]) P(g, cyl(0.3, 0.3, 0.2, 14), '#222', 0.52 * s, 0.3, z, { rz: Math.PI / 2 });

@@ -3,6 +3,7 @@
 // listed in userData.solid as [x, z, r] circles in that frame, and tall parts the camera should not go through in
 // userData.tall as [x, z, r, h]; the world turns both into obstacles where it places the group.
 import * as THREE from './three.js';
+import { LL } from './i18n.js';
 import { mat, soft } from './toon.js';
 import { P, box, cyl, sph, rod, canvasTex, fitText, glassMat, glowMat, nightWindows } from './builds.js';
 
@@ -483,7 +484,8 @@ export function mall(k, lbl) {
 // ---------- Chinatown: pastel shophouses, a red temple, lanterns over the street, market stalls ----------
 export const SHOP_COLORS = ['#f4b6c2', '#a8dcc8', '#f6dc8a', '#a9c8ec', '#f5c3a0', '#cbb8e8', '#bfe3a8', '#f7e7c4'];
 const SHUTTER = ['#2f7d5b', '#2f5f8d', '#2f7d5b', '#8a3b2a', '#2f5f8d', '#2f7d5b', '#2f5f8d', '#2f7d5b'];
-const SHOP_WORDS = ['茶室', '布庄', '药材', '书局', '饼家', '金铺', '肉干', '纪念品'];
+const SHOP_WORDS = LL(['茶室', '布庄', '药材', '书局', '饼家', '金铺', '肉干', '纪念品'],   // i18n-ok: the Chinese list
+  ['Kopitiam', 'Cloth', 'Herbs', 'Books', 'Bakery', 'Gold', 'Bak Kwa', 'Gifts']);
 const SH_CW = 128, SH_UH = 176, SH_LH = 104;
 let shopM = null;
 // one column per colour: the upper floors on top, the shop front under them

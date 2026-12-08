@@ -1,5 +1,6 @@
 // The Singapore planet: layout, ground, landmarks, roads and buses, decor and collectibles.
 import * as THREE from './three.js';
+import { LL } from './i18n.js';
 import { mat, mesh, flat, soft } from './toon.js';
 import { JOBS, LANDMARKS, NPCS } from './data.js';
 import {
@@ -80,6 +81,12 @@ function spot(c, f, x, z) {
   return { dir, facing: f.clone().addScaledVector(dir, -f.dot(dir)).normalize() };
 }
 
+// the Wonder Door: on the grass right of the path, a little ahead of where every explorer starts, turned to greet them
+export const WONDER = (() => {
+  const f = tangentToward(START, NORTH), dir = spot(START, f, -2.8, 1.6).dir;
+  return { dir, facing: tangentToward(dir, spot(START, f, 0, -4).dir) };
+})();
+
 function rng(seed) {
   return () => {
     seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
@@ -109,9 +116,9 @@ function water(id, name, dir, r, k1, k2, p) {
   return { id, name, dir, r: r * U, t1, t2, edge: a => r * U * (1 + k1 * Math.sin(3 * a + p) + k2 * Math.sin(5 * a + 2 * p)) };
 }
 const edgeAt = (W, d) => W.edge(Math.atan2(d.dot(W.t2), d.dot(W.t1)));
-const BAY = water('bay', '滨海湾', SOUTH.clone(), 7.4, 0.05, 0.03, 0.7);
-const MAC = water('mac', '麦里芝水库', polar(1.84, 262 * DEG), 4.6, 0.12, 0.06, 1.9);
-const JUR = water('jur', '裕廊湖', polar(1.95, 165 * DEG), 3.4, 0.1, 0.05, 0.3);
+const BAY = water('bay', LL('滨海湾', 'Marina Bay'), SOUTH.clone(), 7.4, 0.05, 0.03, 0.7);
+const MAC = water('mac', LL('麦里芝水库', 'MacRitchie Reservoir'), polar(1.84, 262 * DEG), 4.6, 0.12, 0.06, 1.9);
+const JUR = water('jur', LL('裕廊湖', 'Jurong Lake'), polar(1.95, 165 * DEG), 3.4, 0.1, 0.05, 0.3);
 const LAKES = [MAC, JUR];
 
 // the Singapore River winds out of the bay and joins a river that loops all the way round the planet's downtown cap,
@@ -235,12 +242,12 @@ const CHINA = { u: 4.9, a0: 112, a1: 154 }, CHINA_TH = EDGE + CHINA.u * U;
 const CBD = [[12.6, 284, 6.4], [14.2, 298, 8.6], [12.4, 314, 5.6], [14.6, 328, 7.4]].map(([D, a, h]) => ({ dir: fromSouth(D, a), h }));
 
 export const BUS_STOPS = [
-  [30, '滨海湾花园', '95129', '公寓区 · 有地住宅区 · 擎天树'],
-  [90, '组屋区', '54031', '组屋区 · 中心医院'],
-  [150, '牛车水', '05013', '牛车水 · 小贩中心'],
-  [218, '滨海湾', '02151', '鱼尾狮 · 滨海湾金沙'],
-  [270, '麦里芝', '52079', '麦里芝水库 · 新生水厂'],
-  [330, '乌节路', '42011', '乌节路 · 义安城'],
+  [30, LL('滨海湾花园', 'Gardens by the Bay'), '95129', LL('公寓区 · 有地住宅区 · 擎天树', 'Condo · Landed Estate · Supertrees')],
+  [90, LL('组屋区', 'HDB Estate'), '54031', LL('组屋区 · 中心医院', 'HDB Estate · Central Hospital')],
+  [150, LL('牛车水', 'Chinatown'), '05013', LL('牛车水 · 小贩中心', 'Chinatown · Hawker Centre')],
+  [218, LL('滨海湾', 'Marina Bay'), '02151', LL('鱼尾狮 · 滨海湾金沙', 'Merlion · Marina Bay Sands')],
+  [270, LL('麦里芝', 'MacRitchie'), '52079', LL('麦里芝水库 · 新生水厂', 'MacRitchie Reservoir · NEWater Plant')],
+  [330, LL('乌节路', 'Orchard Road'), '42011', LL('乌节路 · 义安城', 'Orchard Road · Ngee Ann City')],
 ].map(([az, name, code, near]) => {
   const dir = polar(ROAD_TH - ROAD_W - 1.05 * U, az * DEG);
   const facing = tangentToward(dir, SOUTH);
@@ -399,18 +406,18 @@ export const surfaceAt = d => STEP[ground(d)] || 'grass';
 const WHERE_SPOTS = [];   // filled by buildWorld: { dir, c, name }
 export function whereName(d) {
   const th = ang(d, NORTH);
-  if (th < PLAZA + 2 * U) return '星耀樟宜';
-  if (ang(d, LM.grove) < PLAZA + 2 * U) return '擎天树 · 滨海湾花园';
+  if (th < PLAZA + 2 * U) return LL('星耀樟宜', 'Jewel Changi');
+  if (ang(d, LM.grove) < PLAZA + 2 * U) return LL('擎天树 · 滨海湾花园', 'Supertrees · Gardens by the Bay');
   for (const s of SITES) if (d.dot(s.dir) > Math.cos(s.r + 3.2 * U)) return s.job.place;
   for (const w of WHERE_SPOTS) if (d.dot(w.dir) > w.c) return w.name;
-  if (riverDist(d) < RIVER_W + 2.5 * U) return '新加坡河';
+  if (riverDist(d) < RIVER_W + 2.5 * U) return LL('新加坡河', 'Singapore River');
   for (const W of [BAY, ...LAKES]) if (ang(d, W.dir) < edgeAt(W, d) + 2.6 * U) return W.name;
   const k = ground(d);
-  if (k === 'road') return '环岛公路';
-  if (k === 'path') return '公园连道';
-  if (k === 'runway') return '樟宜机场跑道';
-  if (k === 'forest') return '热带雨林';
-  return th < 1.3 ? '花园城市' : th < 2.4 ? '城市绿地' : '市中心';
+  if (k === 'road') return LL('环岛公路', 'Ring Road');
+  if (k === 'path') return LL('公园连道', 'Park Connector');
+  if (k === 'runway') return LL('樟宜机场跑道', 'Changi Airport Runway');
+  if (k === 'forest') return LL('热带雨林', 'Rainforest');
+  return th < 1.3 ? LL('花园城市', 'Garden City') : th < 2.4 ? LL('城市绿地', 'City Green') : LL('市中心', 'City Centre');
 }
 
 // ---------- ground-hugging strips (road, runway, river, zebra crossing) ----------
@@ -892,6 +899,7 @@ export function buildWorld(scene) {
   });
   single('jewel', A => jewel(A, { lite: LITE }), LM.jewel, new V3(1, 0, 0), 2.7, 3.9, 4.1);
   block(LM.jewel, 3.55);
+  block(WONDER.dir, 0.95);
   single('bukit', () => hill(groundMaterial(detailTex, { attr: false, color: '#5a9a41' })), LM.bukit, tangentToward(LM.bukit, NORTH), 2.6, 3.8, 4.4);
   block(LM.bukit, 3.6);
   single('pagoda', () => pagoda(), LM.pagoda, tangentToward(LM.pagoda, JUR.dir), 4.3, 1.2, 5.6);
@@ -922,7 +930,7 @@ export function buildWorld(scene) {
   ESTATES.forEach((cdir, ei) => {
     const f = facingN(cdir), g = cluster(cdir, 8.7, 8);
     const nums = Array.from({ length: 6 }, (_, k) => 100 * (ei + 1) + 2 * k + 1);
-    const L = labelAtlas([...nums.map(n => ({ text: `Blk ${n}`, aspect: 2.6 })), { text: '健身角', bg: '#2f7d5b', fg: '#ffffff', aspect: 2.6 }]);
+    const L = labelAtlas([...nums.map(n => ({ text: `Blk ${n}`, aspect: 2.6 })), { text: LL('健身角', 'Fitness Corner'), bg: '#2f7d5b', fg: '#ffffff', aspect: 2.6 }]);
     for (let k = 0; k < 6; k++) {
       const a = (30 + k * 60) * DEG;
       place(g, hdbBlock(ei * 2 + k, L.mesh(k, 0.95, 0.36)), cdir, f, 6.0 * Math.sin(a), 6.0 * Math.cos(a), a);
@@ -938,7 +946,7 @@ export function buildWorld(scene) {
   // the condominium: three towers round a pool, a clubhouse, a fence with a guardhouse at the gate
   {
     const f = facingN(CONDO), g = cluster(CONDO, 9.8, 8.5);
-    const L = labelAtlas([{ text: '门卫室', aspect: 2.4 }, { text: '会所', bg: '#3f9e9a', fg: '#ffffff', aspect: 2.4 }]);
+    const L = labelAtlas([{ text: LL('门卫室', 'Guardhouse'), aspect: 2.4 }, { text: LL('会所', 'Clubhouse'), bg: '#3f9e9a', fg: '#ffffff', aspect: 2.4 }]);
     [[-3.3, -3.4, 0], [2.6, -3.4, 0], [4.4, 1.4, -Math.PI / 2]].forEach(([x, z, yaw]) => place(g, condoTower(), CONDO, f, x, z, yaw));
     place(g, poolDeck(), CONDO, f, -0.8, 0.8);
     place(g, clubhouse(L.mesh(1, 0.7, 0.26)), CONDO, f, -4.2, 1.2, Math.PI / 2);
@@ -961,7 +969,7 @@ export function buildWorld(scene) {
   // the landed estate: a lane of terraces, a semi-detached pair and a bungalow
   {
     const f = facingN(LANDED), g = cluster(LANDED, 3.8, 8.5);
-    const L = labelAtlas([{ text: '花园路', bg: '#1f5f43', fg: '#ffffff', aspect: 2.6 }]);
+    const L = labelAtlas([{ text: LL('花园路', 'Garden Lane'), bg: '#1f5f43', fg: '#ffffff', aspect: 2.6 }]);
     for (let i = 0; i < 4; i++) place(g, terraceHouse(i), LANDED, f, -4.2, 2.55 - i * 1.7, Math.PI / 2);
     place(g, semiDetached(1), LANDED, f, 4.3, 2.6, -Math.PI / 2);
     place(g, bungalow(2), LANDED, f, 4.4, -2.4, -Math.PI / 2);
@@ -976,9 +984,9 @@ export function buildWorld(scene) {
   // Orchard Road: a boulevard of rain trees and malls, Ngee Ann City's granite towers on the south side
   {
     const mid = atU(ORCH.u, 332), g = cluster(mid, 11, 17.5);
-    const L = labelAtlas([{ text: '义安城', bg: '#4a1f1b', fg: '#f2d38a', aspect: 4.7 }, { text: '购物中心', fg: '#e8743b', aspect: 5 },
-      { text: '时尚广场', fg: '#7c6cc4', aspect: 5 }, { text: '百货公司', fg: '#2f8f8a', aspect: 5 }, { text: '乌节坊', fg: '#d16a7c', aspect: 5 },
-      { text: '乌节路', bg: '#1f5f43', fg: '#ffffff', aspect: 2.6 }]);
+    const L = labelAtlas([{ text: LL('义安城', 'Ngee Ann City'), bg: '#4a1f1b', fg: '#f2d38a', aspect: 4.7 }, { text: LL('购物中心', 'Mall'), fg: '#e8743b', aspect: 5 },
+      { text: LL('时尚广场', 'Fashion Plaza'), fg: '#7c6cc4', aspect: 5 }, { text: LL('百货公司', 'Dept Store'), fg: '#2f8f8a', aspect: 5 }, { text: LL('乌节坊', 'Orchard Lane'), fg: '#d16a7c', aspect: 5 },
+      { text: LL('乌节路', 'Orchard Rd'), bg: '#1f5f43', fg: '#ffffff', aspect: 2.6 }]);
     const toS = d => tangentToward(d, SOUTH);
     const ngee = atU(14.5, 332);
     place(g, ngeeAnnCity(L.mesh(0, 1.7, 0.36)), ngee, facingN(ngee));
@@ -1014,7 +1022,7 @@ export function buildWorld(scene) {
   // Chinatown: a street of pastel shophouses facing each other under strings of lanterns, the red temple at its head
   {
     const mid = polar(CHINA_TH, 134 * DEG), g = cluster(mid, 5.6, 12.5);
-    const L = labelAtlas([{ text: '佛牙寺', bg: '#3a1a14', fg: '#f2c94c', aspect: 3 }, { text: '宝塔街', bg: '#1f5f43', fg: '#ffffff', aspect: 2.6 }]);
+    const L = labelAtlas([{ text: LL('佛牙寺', 'Tooth Temple'), bg: '#3a1a14', fg: '#f2c94c', aspect: 3 }, { text: LL('宝塔街', 'Pagoda St'), bg: '#1f5f43', fg: '#ffffff', aspect: 2.6 }]);
     const T = polar(CHINA_TH, 118.5 * DEG);
     place(g, toothTemple(L.mesh(0, 0.9, 0.3)), T, eastOf(T));
     for (let i = 0; i < 9; i++) {
@@ -1144,7 +1152,7 @@ export function buildWorld(scene) {
       if (!blocked(h)) place(sector(az), hydrant(), h, across(h, 1));
     }
     // each stop: a bin beside the shelter, a covered linkway leading away from it, a sign telling drivers it is coming
-    const RS = labelAtlas(BUS_STOPS.map(s => ({ text: '前方：' + s.name, bg: '#1f6f4a', fg: '#ffffff', border: '#ffffff', aspect: 3.4 })));
+    const RS = labelAtlas(BUS_STOPS.map(s => ({ text: LL('前方：', 'Next: ') + s.name, bg: '#1f6f4a', fg: '#ffffff', border: '#ffffff', aspect: 3.4 })));
     BUS_STOPS.forEach((s, k) => {
       const root = sector(s.az);
       place(root, litterBin(), s.dir, s.facing, 1.7, 0.15);
@@ -1260,7 +1268,7 @@ export function buildWorld(scene) {
   // ----- trees, palms and rocks (instanced) -----
   const CLEAR = [
     ...NPCS.map(n => circle(polar(n.at[0], n.at[1]), 1.8)), ...BUS_STOPS.map(s => circle(s.dir, 2.8)), ...BUS_STOPS.map(s => circle(s.arrive, 2.6)),
-    ...[2, 6, 10, 14].map(z => circle(spot(RUN_C, RUN_F, 0, RUN_HALF + z).dir, 2.8)), circle(START, 2), ...SITES.map(s => circle(s.door, 1.6)),
+    ...[2, 6, 10, 14].map(z => circle(spot(RUN_C, RUN_F, 0, RUN_HALF + z).dir, 2.8)), circle(START, 2), circle(WONDER.dir, 2.4), ...SITES.map(s => circle(s.door, 1.6)),
     ...FURN_CLEAR, ...otterLawn, ...bridgeClear,
   ];
   const growable = k => k === 'grass' || k === 'forest';
@@ -1498,7 +1506,7 @@ export function buildWorld(scene) {
   // names for the "you are here" chip
   WHERE_SPOTS.length = 0;
   for (const l of landmarks) for (const d of l.spots) WHERE_SPOTS.push({ dir: d, c: Math.cos(l.r + 2.5 * U), name: l.name });
-  for (const s of BUS_STOPS) WHERE_SPOTS.push({ dir: s.dir, c: Math.cos(2.6 * U), name: `${s.name}巴士站` });
+  for (const s of BUS_STOPS) WHERE_SPOTS.push({ dir: s.dir, c: Math.cos(2.6 * U), name: LL(`${s.name}巴士站`, `${s.name} Bus Stop`) });
 
   function update(t, dt, pp) {
     for (const f of anims) f(t, dt, pp);

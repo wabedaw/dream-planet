@@ -1,13 +1,17 @@
 // Progress kept in this browser only.
 import { JOBS, SKILLS } from './data.js';
+import { LL, EN } from './i18n.js';
 
 const KEY = 'dream-planet-save-v1';
-export const state = { look: null, name: '小探险家', points: 0, best: {}, met: [], lm: [], found: {}, sound: true, music: true, night: false, fireworks: 0 };
+export const state = { look: null, name: LL('小探险家', 'Explorer'), points: 0, best: {}, met: [], lm: [], found: {}, sound: true, music: true, night: false, fireworks: 0 };
 
 export function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
     if (s && typeof s === 'object') Object.assign(state, s);
+    // the default name follows the language being played
+    if (EN && state.name === '小探险家') state.name = 'Explorer'; // i18n-ok
+    if (!EN && state.name === 'Explorer') state.name = '小探险家'; // i18n-ok
   } catch (e) { /* storage unavailable: play without saving */ }
 }
 

@@ -3,14 +3,22 @@
 // looking in, so every prop's "front" (+z in its own frame, turned by ry) is the side meant to be seen.
 import * as THREE from './three.js';
 import { mesh, soft, mat } from './toon.js';
-import { box, cyl, sph, rod, sign, canvasTex, glowMat, live } from './builds.js';
+import { box, cyl, sph, rod, sign, canvasTex, glowMat, live, fitText } from './builds.js';
 import { makeCharacter } from './avatar.js';
+import { LL, EN } from './i18n.js';
 
 export const WALL_H = 3.2;
 const V3 = THREE.Vector3;
 const v = (x, y, z) => new V3(x, y, z);
 const H = Math.PI / 2;
 const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif';
+// a short note on two lines: Chinese is cut after n characters, English at the space nearest the middle
+const twoLines = (s, n) => {
+  if (!EN || !s.includes(' ')) return [s.slice(0, n), s.slice(n)];
+  let best = -1;
+  for (let i = s.indexOf(' '); i >= 0; i = s.indexOf(' ', i + 1)) if (best < 0 || Math.abs(i - s.length / 2) < Math.abs(best - s.length / 2)) best = i;
+  return [s.slice(0, best), s.slice(best + 1)];
+};
 
 // ---------- textures ----------
 const texCache = new Map();
@@ -85,7 +93,7 @@ const SCREEN = {
     x.strokeStyle = '#4fd1c5'; x.lineWidth = 4; x.beginPath(); x.moveTo(10, h / 2); x.lineTo(w - 10, h / 2); x.stroke();
     [['#7fd1ff', 0.2], ['#a8e6a1', 0.45], ['#b18cff', 0.7], ['#ffd27a', 0.9]].forEach(([c, p]) => { x.fillStyle = c; x.beginPath(); x.arc(p * w, h / 2, 16, 0, 7); x.fill(); });
     x.fillStyle = '#d7dce4'; x.font = `700 13px ${FONT}`; x.textAlign = 'center';
-    ['微过滤', '反渗透', '紫外线', '新生水'].forEach((s, i) => x.fillText(s, [0.2, 0.45, 0.7, 0.9][i] * w, h / 2 + 36));
+    [LL('微过滤', 'Filter'), LL('反渗透', 'RO'), LL('紫外线', 'UV'), LL('新生水', 'NEWater')].forEach((s, i) => x.fillText(s, [0.2, 0.45, 0.7, 0.9][i] * w, h / 2 + 36, 58));
   },
   ticker(x, w, h) {
     x.fillStyle = '#0f1b2a'; x.fillRect(0, 0, w, h);
@@ -109,7 +117,7 @@ const SCREEN = {
   kanban(x, w, h) {
     x.fillStyle = '#fbfbf7'; x.fillRect(0, 0, w, h);
     x.fillStyle = '#1d3c44'; x.font = `900 16px ${FONT}`; x.textAlign = 'center';
-    ['待办', '进行中', '完成'].forEach((s, i) => { x.fillText(s, (i + 0.5) * w / 3, 22); if (i) x.fillRect(i * w / 3, 6, 2, h - 12); });
+    [LL('待办', 'To do'), LL('进行中', 'Doing'), LL('完成', 'Done')].forEach((s, i) => { x.fillText(s, (i + 0.5) * w / 3, 22); if (i) x.fillRect(i * w / 3, 6, 2, h - 12); });
     const r = seeded(5), cols = ['#ffe27a', '#9fd8ff', '#ffb3c4', '#b6f0a8'];
     for (let i = 0; i < 3; i++) for (let j = 0; j < 3 - (i === 2 ? 0 : i); j++) { x.fillStyle = cols[Math.floor(r() * 4)]; x.fillRect(i * w / 3 + 14, 36 + j * 30, w / 3 - 28, 22); }
   },
@@ -164,11 +172,11 @@ const SCREEN = {
     x.fillStyle = '#e8694f'; x.fillRect(150, 54, 16, 26); x.beginPath(); x.arc(158, 48, 7, 0, 7); x.fill(); x.fillRect(150, 80, 6, 18); x.fillRect(160, 80, 6, 18);
     x.fillStyle = '#4d8ff0'; x.fillRect(24, 74, 64, 26); x.fillRect(34, 62, 40, 14);
     x.lineWidth = 3; x.font = `700 12px ${FONT}`;
-    for (const [bx, by, bw, bh, c, s] of [[140, 36, 36, 66, '#5fd38d', '行人 98%'], [18, 56, 76, 48, '#ffd27a', '汽车 95%']]) { x.strokeStyle = c; x.strokeRect(bx, by, bw, bh); x.fillStyle = c; x.fillRect(bx, by - 15, s.length * 11, 14); x.fillStyle = '#16233a'; x.fillText(s, bx + 3, by - 4); }
+    for (const [bx, by, bw, bh, c, s] of [[140, 36, 36, 66, '#5fd38d', LL('行人 98%', 'Person 98%')], [18, 56, 76, 48, '#ffd27a', LL('汽车 95%', 'Car 95%')]]) { x.strokeStyle = c; x.strokeRect(bx, by, bw, bh); x.fillStyle = c; x.fillRect(bx, by - 15, x.measureText(s).width + 6, 14); x.fillStyle = '#16233a'; x.fillText(s, bx + 3, by - 4); }
   },
   deploy(x, w, h) {
     x.fillStyle = '#10303a'; x.fillRect(0, 0, w, h);
-    x.font = `900 20px ${FONT}`; x.fillStyle = '#ffffff'; x.fillText('版本 2.0', 14, 34);
+    x.font = `900 20px ${FONT}`; x.fillStyle = '#ffffff'; x.fillText(LL('版本 2.0', 'Version 2.0'), 14, 34);
     x.fillStyle = '#2b4a55'; x.fillRect(14, 60, w - 28, 22); x.fillStyle = '#5fd38d'; x.fillRect(14, 60, (w - 28) * 0.87, 22);
     x.fillStyle = '#ffd27a'; x.font = `900 22px ${FONT}`; x.fillText('87%', 14, 120);
     x.fillStyle = '#5fd38d'; for (let i = 0; i < 4; i++) { x.beginPath(); x.arc(120 + i * 34, 112, 9, 0, 7); x.fill(); }
@@ -182,10 +190,10 @@ const SCREEN = {
   },
   route(x, w, h) {
     x.fillStyle = '#16233a'; x.fillRect(0, 0, w, h);
-    x.fillStyle = '#ffffff'; x.font = `900 22px ${FONT}`; x.fillText('下一站：科技园', 14, 34);
+    x.fillStyle = '#ffffff'; x.font = `900 22px ${FONT}`; x.fillText(LL('下一站：科技园', 'Next: Science Park'), 14, 34, w - 24);
     x.fillStyle = '#2bb3a3'; x.fillRect(20, 92, w - 40, 8);
     for (let i = 0; i < 5; i++) { x.fillStyle = i === 2 ? '#ffd27a' : '#ffffff'; x.beginPath(); x.arc(24 + i * (w - 48) / 4, 96, i === 2 ? 12 : 8, 0, 7); x.fill(); }
-    x.fillStyle = '#9fd8ff'; x.font = `700 16px ${FONT}`; x.fillText('无人驾驶 · 测试中', 14, 140);
+    x.fillStyle = '#9fd8ff'; x.font = `700 16px ${FONT}`; x.fillText(LL('无人驾驶 · 测试中', 'Self-driving · Testing'), 14, 140, w - 24);
   },
 };
 const screenCache = new Map();
@@ -464,7 +472,7 @@ function airportBits(K) {
       P(g, box(0.9, 0.3, 0.9), '#6b7079', 0, 0.15, -0.9);
       solid(x + 1.6, z - 0.45, 0.9, 1.8);
       K.monitor(at(x - 0.4, z), 0, 1.12, 0.15, 'chart', 0.4);
-      K.board(x, 2.55, z - 1.35, { w: 1.2, h: 0.42, text: `${n} 号柜台`, bg: '#3a6ea5', fg: '#ffffff' });
+      K.board(x, 2.55, z - 1.35, { w: 1.2, h: 0.42, text: LL(`${n} 号柜台`, `Counter ${n}`), bg: '#3a6ea5', fg: '#ffffff' });
     },
     xray(x, z, ry = 0) {
       // conveyor along local z with a tunnel in the middle
@@ -766,7 +774,7 @@ function hospitalBits(K) {
       // an ambulance backed up to the bay door: the patient compartment has the stretcher, a bench and the cabinets
       const L = 4.0;
       boxVan(K, xr, zc, {
-        L, fl, label: '救护车', window: true,
+        L, fl, label: LL('救护车', 'AMBULANCE'), window: true,
         roof: (skin, { cx }) => {
           P(skin, box(0.45, 0.14, 0.62), soft({ color: '#ff4d4d', emissive: '#ff4d4d', emissiveIntensity: 0.9 }), cx - 0.3, 2.65, -0.34);
           P(skin, box(0.45, 0.14, 0.62), soft({ color: '#4d7dff', emissive: '#4d7dff', emissiveIntensity: 0.9 }), cx - 0.3, 2.65, 0.34);
@@ -828,7 +836,7 @@ function hawkerBits(K) {
   };
   const menu = (bg, fg, lines) => (x, w, h) => {
     x.fillStyle = bg; x.fillRect(0, 0, w, h); x.fillStyle = fg;
-    lines.forEach((s, i) => { x.font = `${i ? 700 : 900} ${h * (i ? 0.19 : 0.24)}px ${FONT}`; x.fillText(s, w * 0.06, h * (0.34 + i * 0.3)); });
+    lines.forEach((s, i) => { fitText(x, s, w * 0.9, h * (i ? 0.19 : 0.24), i ? 700 : 900); x.fillText(s, w * 0.06, h * (0.34 + i * 0.3)); });
   };
   const B = {
     dish, menu,
@@ -881,9 +889,9 @@ function hawkerBits(K) {
       for (let i = 0; i < 4; i++) P(g, box(3.0, 0.04, 0.8), '#e9eef0', 0, 0.35 + i * 0.42, 0.05);
       P(g, box(0.06, 1.7, 0.8), '#e9eef0', 0, 0.95, 0.05);
       for (let i = 0; i < 6; i++) P(g, box(0.4, 0.03, 0.3), '#7d5a3c', -1.1 + (i % 3) * 1.1, 0.4 + Math.floor(i / 3) * 0.84, 0.15);
-      sign(g, '⑤ 餐盘回收处', 2.8, 0.5, 0, 2.35, 0.46, { bg: '#2f8f4e', fg: '#ffffff' });
-      sign(g, '清真', 0.7, 0.24, -0.8, 1.88, 0.46, { bg: '#ffffff', fg: '#2f8f4e' });
-      sign(g, '非清真', 0.7, 0.24, 0.8, 1.88, 0.46, { bg: '#ffffff', fg: '#3a6ea5' });
+      sign(g, LL('⑤ 餐盘回收处', '⑤ Tray Return'), 2.8, 0.5, 0, 2.35, 0.46, { bg: '#2f8f4e', fg: '#ffffff' });
+      sign(g, LL('清真', 'Halal'), 0.7, 0.24, -0.8, 1.88, 0.46, { bg: '#ffffff', fg: '#2f8f4e' });
+      sign(g, LL('非清真', 'Non-halal'), 0.7, 0.24, 0.8, 1.88, 0.46, { bg: '#ffffff', fg: '#3a6ea5' });
       solid(x, z, 3.4, 0.9, ry);
     },
     sinks(x, z, label, color) {
@@ -895,7 +903,7 @@ function hawkerBits(K) {
         const bx = -1.35 + i * 1.35;
         P(g, box(1.1, 0.03, 0.58), c, bx, 0.955, 0.02);
         P(g, cyl(0.02, 0.02, 0.35, 6), '#b9c0c8', bx, 1.12, -0.33); P(g, cyl(0.02, 0.02, 0.2, 6), '#b9c0c8', bx, 1.28, -0.24, { rx: H });
-        sign(g, ['洗', '冲', '消毒'][i], 0.56, 0.24, bx, 0.7, 0.405, { bg: '#ffffff', fg: color });
+        sign(g, [LL('洗', 'Wash'), LL('冲', 'Rinse'), LL('消毒', 'Sanitise')][i], 0.56, 0.24, bx, 0.7, 0.405, { bg: '#ffffff', fg: color });
       });
       for (let i = 0; i < 3; i++) P(g, cyl(0.13, 0.1, 0.06, 12), '#ffffff', -1.6 + i * 0.25, 0.99, 0.05);
       P(g, box(w, 1.2, 0.08), '#e9eef0', 0, 1.5, -0.38);
@@ -967,7 +975,7 @@ function hawkerBits(K) {
       // the supplier's refrigerated truck at the loading bay: racks of crates down both sides of a cold box
       const L = 4.4, fl = 0.8;
       boxVan(K, xr, zc, {
-        L, fl, body: '#f4f8fb', band: '#2f8fd8', stripe: '#9fd8ff', label: '冷藏车', lining: '#dcedf6', floor: '#aab8c2',
+        L, fl, body: '#f4f8fb', band: '#2f8fd8', stripe: '#9fd8ff', label: LL('冷藏车', 'Fridge Truck'), lining: '#dcedf6', floor: '#aab8c2',
         roof: (skin, { top }) => {
           // the cooling unit on the front of the box, above the cab
           const um = soft({ color: '#d9dde2' }), gm = soft({ color: '#6b7079' });
@@ -993,7 +1001,7 @@ function hawkerBits(K) {
           // the thermometer on the front wall: chilled food stays between 0 and 4 °C
           K.board(X + L - 0.12, fl + 1.95, Z, { ry: -H, w: 0.8, h: 0.44, glow: 0.5, draw: (x, w, h) => {
             x.fillStyle = '#16233a'; x.fillRect(0, 0, w, h); x.textAlign = 'center';
-            x.fillStyle = '#ffffff'; x.font = `700 ${h * 0.2}px ${FONT}`; x.fillText('车厢温度', w / 2, h * 0.26);
+            x.fillStyle = '#ffffff'; x.font = `700 ${h * 0.2}px ${FONT}`; x.fillText(LL('车厢温度', 'Inside Temp'), w / 2, h * 0.26, w * 0.94);
             x.fillStyle = '#5fd38d'; x.font = `900 ${h * 0.5}px ${FONT}`; x.fillText('2°C', w / 2, h * 0.8);
           } });
         },
@@ -1008,11 +1016,17 @@ function techBits(K) {
   const leds = [glowMat('#5fd38d', 1), glowMat('#7fd1ff', 1)]; // shared, so all the racks' lights bake into two meshes
   const T = {
     stander: HB.stander, poster: HB.poster, poleSign: HB.poleSign, table: HB.table,
-    text(x, s, px, py, size, color, weight = 700, align = 'left') { x.fillStyle = color; x.font = `${weight} ${size}px ${FONT}`; x.textAlign = align; x.fillText(s, px, py); },
+    text(x, s, px, py, size, color, weight = 700, align = 'left', maxW = 0) {
+      // shrinks the font until the text fits in maxW, or else inside the canvas (longer English lines)
+      const W = x.canvas.width, room = maxW || (align === 'center' ? 2 * Math.min(px, W - px) : align === 'right' ? px : W - px) - W * 0.01;
+      let fs = size; x.font = `${weight} ${fs}px ${FONT}`;
+      while (fs > 8 && x.measureText(s).width > room) { fs = Math.max(8, fs * 0.93); x.font = `${weight} ${fs}px ${FONT}`; }
+      x.fillStyle = color; x.textAlign = align; x.fillText(s, px, py);
+    },
     note(x, px, py, w, h, c, s, size) {
       // a sticky note with a word or two on it
       x.fillStyle = 'rgba(0,0,0,0.15)'; x.fillRect(px + 3, py + 3, w, h); x.fillStyle = c; x.fillRect(px, py, w, h);
-      T.text(x, s, px + w / 2, py + h / 2 + size * 0.36, size, '#2b2f3a', 700, 'center');
+      T.text(x, s, px + w / 2, py + h / 2 + size * 0.36, size, '#2b2f3a', 700, 'center', w * 0.92);
     },
     worker(x, z, ry, seats, o = {}) {
       // a desk with people sitting at it (seats: [offset along the desk, look or null for an empty chair, pose]); typing by default
@@ -1065,7 +1079,7 @@ function techBits(K) {
       for (const s of [-1, 1]) {
         if (s < 0) { run(0, L / 2, s); run(L / 2, L, s); } else { run(0, dc - dw / 2, s); run(dc + dw / 2, L, s); }
         P(skin, box(L, top - w1, 0.08), bodyM, L / 2, (w1 + top) / 2, s * (hw - 0.04));
-        sign(skin, '无人驾驶 · 测试中', 1.7, 0.24, s > 0 ? dc : L / 2, (w1 + top) / 2, s * (hw + 0.012), { ry: s > 0 ? 0 : Math.PI, bg: '#f4f7fa', fg: '#1d8f86' });
+        sign(skin, LL('无人驾驶 · 测试中', 'Self-driving · Testing'), 1.7, 0.24, s > 0 ? dc : L / 2, (w1 + top) / 2, s * (hw + 0.012), { ry: s > 0 ? 0 : Math.PI, bg: '#f4f7fa', fg: '#1d8f86' });
         // the two door leaves have slid open along the outside
         for (const k of [-1, 1]) {
           const lx = dc + k * (dw / 2 + 0.37);
@@ -1082,7 +1096,7 @@ function techBits(K) {
         for (const s of [-1, 1]) P(skin, box(0.03, 0.12, 0.42), sx > 0 ? lampM : tailM, ex + sx * 0.005, 0.7, s * 0.7);
         P(skin, box(0.03, 0.12, W - 0.2), trimM, ex + sx * 0.005, 0.55, 0);
       }
-      sign(skin, '科技园环线', 1.3, 0.24, L + 0.012, (w1 + top) / 2, 0, { ry: H, bg: '#16233a', fg: '#ffd27a' });
+      sign(skin, LL('科技园环线', 'Science Park Loop'), 1.3, 0.24, L + 0.012, (w1 + top) / 2, 0, { ry: H, bg: '#16233a', fg: '#ffd27a' });
       P(skin, box(L + 0.08, 0.1, W + 0.08), bodyM, L / 2, top + 0.05, 0);
       // the sensor pod on the roof: a spinning lidar and its glowing ring
       P(skin, box(0.9, 0.12, 0.7), bodyM, L - 0.7, top + 0.16, 0);
@@ -1122,7 +1136,7 @@ function techBits(K) {
       P(g, box(0.3, 0.85, 0.26), '#d9dee3', L - 1.0, fl + 0.425, -hw + 0.3);
       P(g, box(0.26, 0.04, 0.22), '#f2c14b', L - 1.0, fl + 0.87, -hw + 0.3);
       P(g, cyl(0.08, 0.08, 0.06, 14), '#e0393e', L - 1.0, fl + 0.92, -hw + 0.3);
-      sign(g, '紧急停止', 0.26, 0.1, L - 1.0, fl + 0.65, -hw + 0.435, { bg: '#e0393e', fg: '#ffffff' });
+      sign(g, LL('紧急停止', 'Emergency Stop'), 0.26, 0.1, L - 1.0, fl + 0.65, -hw + 0.435, { bg: '#e0393e', fg: '#ffffff' });
       // the ramp, folded out from under the door
       const rl = Math.hypot(fl, 1.0), a = Math.atan2(fl, 1.0);
       P(g, box(1.4, 0.04, rl), '#9aa3ad', dc, fl / 2 - 0.02, hw + 0.5, { rx: a });
@@ -1191,7 +1205,7 @@ function waterBits(K) {
         }
         for (const y of [0.28, 2.1]) P(g, cyl(0.09, 0.09, d - 0.3, 10), '#7fb8c9', cx, y, 0, { rx: H });
       }
-      sign(g, '微过滤膜组', 1.6, 0.3, w / 2 + 0.06, 2.25, 0, { ry: H, bg: '#4d8ff0', fg: '#ffffff' });
+      sign(g, LL('微过滤膜组', 'Microfilter Unit'), 1.6, 0.3, w / 2 + 0.06, 2.25, 0, { ry: H, bg: '#4d8ff0', fg: '#ffffff' });
       solid(x, z, w, d);
     },
     roRack(x, z, w) {
@@ -1201,7 +1215,7 @@ function waterBits(K) {
       for (const s of [-1, 1]) P(g, box(0.12, 2.2, 1.4), '#3a6ea5', s * (w / 2 - 0.06), 1.1, 0);
       for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) P(g, cyl(0.15, 0.15, w - 0.3, 14), '#f4f7fa', 0, 0.45 + i * 0.45, -0.45 + k * 0.45, { rz: H });
       for (const s of [-1, 1]) P(g, box(w, 0.08, 0.08), '#3a6ea5', 0, 2.16, s * 0.66);
-      sign(g, '反渗透膜组 · 高压', 1.8, 0.28, 0, 2.0, 0.71, { bg: '#3a6ea5', fg: '#ffffff' });
+      sign(g, LL('反渗透膜组 · 高压', 'Reverse Osmosis · High Pressure'), 1.8, 0.28, 0, 2.0, 0.71, { bg: '#3a6ea5', fg: '#ffffff' });
       solid(x, z, w, 1.4);
     },
     hpPump(x, z) {
@@ -1213,7 +1227,7 @@ function waterBits(K) {
       for (let i = 0; i < 5; i++) P(g, cyl(0.34, 0.34, 0.04, 18), '#3a6ea5', -0.7 + i * 0.17, 1.12, 0, { rz: H });
       P(g, cyl(0.26, 0.3, 0.5, 16), '#2a9d8f', 0.45, 1.08, 0, { rz: H });
       P(g, cyl(0.1, 0.1, 0.9, 10), '#9aa3ad', 0.45, 1.6, 0);
-      sign(g, '高压泵', 0.6, 0.16, 0, 0.75, 0.46, { bg: '#f2c230', fg: '#1d3c44' });
+      sign(g, LL('高压泵', 'Pressure Pump'), 0.6, 0.16, 0, 0.75, 0.46, { bg: '#f2c230', fg: '#1d3c44' });
       solid(x, z, 1.8, 0.9);
     },
     mechanic(x, z, ry, look) {
@@ -1236,14 +1250,14 @@ function waterBits(K) {
       P(g, box(0.4, 1.2, 0.4), '#e9eef0', 2.55, 0.6, 0);
       K.screen(g, 'chart', 0.3, 0.2, 2.55, 1.0, 0.215);
       P(g, sph(0.035, 8, 6), okM, 2.55, 0.72, 0.21);
-      sign(g, '紫外线消毒器', 1.4, 0.26, 0, 0.45, 0.36, { bg: '#8f7dff', fg: '#ffffff' });
+      sign(g, LL('紫外线消毒器', 'UV Disinfection'), 1.4, 0.26, 0, 0.45, 0.36, { bg: '#8f7dff', fg: '#ffffff' });
       solid(x + 0.2, z, 5.6, 1.1);
     },
     analyzers(x, z, ry) {
       // online instruments: water flows through each one, and its reading goes straight to the control room
       const g = at(x, z, ry);
       P(g, box(3.0, 2.0, 0.12), '#d9dee3', 0, 1.0, 0);
-      ['浑浊度', '余氯', '电导率'].forEach((s, i) => {
+      [LL('浑浊度', 'Cloudiness'), LL('余氯', 'Chlorine'), LL('电导率', 'Conductivity')].forEach((s, i) => {
         const px = -1.0 + i * 1.0;
         P(g, box(0.7, 0.6, 0.3), '#e9eef0', px, 1.5, 0.2);
         K.screen(g, 'chart', 0.5, 0.3, px, 1.55, 0.37);
@@ -1251,7 +1265,7 @@ function waterBits(K) {
         P(g, cyl(0.02, 0.02, 0.9, 6), '#7fb8c9', px - 0.2, 0.62, 0.2);
         P(g, sph(0.035, 8, 6), okM, px + 0.28, 1.25, 0.36);
       });
-      sign(g, '在线水质仪表', 1.6, 0.26, 0, 2.1, 0.07, { bg: '#2a9d8f', fg: '#ffffff' });
+      sign(g, LL('在线水质仪表', 'Water Quality Meters'), 1.6, 0.26, 0, 2.1, 0.07, { bg: '#2a9d8f', fg: '#ffffff' });
       solid(x, z, 3.0, 0.5, ry);
     },
     hood(x, z, ry) {
@@ -1265,7 +1279,7 @@ function waterBits(K) {
       P(g, box(1.66, 0.75, 0.03), soft({ color: '#cfeaf4', transparent: true, opacity: 0.35, roughness: 0.1, depthWrite: false }), 0, 1.75, 0.39, { noShadow: true });
       P(g, cyl(0.15, 0.15, 0.45, 12), '#c9d0d6', 0, 2.98, -0.1);
       for (let i = 0; i < 3; i++) P(g, cyl(0.06, 0.06, 0.22, 10), ['#e8694f', '#f2b632', '#7fd1ff'][i], -0.4 + i * 0.4, 1.06, -0.1);
-      sign(g, '通风柜', 0.8, 0.2, 0, 2.55, 0.41, { bg: '#1d3c44', fg: '#ffffff' });
+      sign(g, LL('通风柜', 'Fume Hood'), 0.8, 0.2, 0, 2.55, 0.41, { bg: '#1d3c44', fg: '#ffffff' });
       solid(x, z, 1.8, 0.8, ry);
     },
     microscope(g, px, y, pz, ry = 0) {
@@ -1283,7 +1297,7 @@ function waterBits(K) {
       P(g, new THREE.CylinderGeometry(0.45, 0.45, 2.4, 20, 1, true, Math.PI / 2, Math.PI * 1.5), soft({ color: '#4d8ff0', side: THREE.DoubleSide }), 0, 0.88, 0, { rz: H });
       P(g, cyl(0.38, 0.38, 2.36, 18), '#5fb8e0', 0, 0.88, 0, { rz: H });
       for (const s of [-1, 1]) P(g, cyl(0.5, 0.5, 0.08, 20), '#3a6ea5', s * 1.2, 0.88, 0, { rz: H });
-      sign(g, '地下水管 · 剖面', 1.3, 0.24, 0, 0.21, 0.46, { bg: '#2a9d8f', fg: '#ffffff' });
+      sign(g, LL('地下水管 · 剖面', 'Underground Pipe · Cutaway'), 1.3, 0.24, 0, 0.21, 0.46, { bg: '#2a9d8f', fg: '#ffffff' });
       solid(x, z, 2.6, 1.1);
     },
     tree(x, z, s = 1) {
@@ -1317,7 +1331,7 @@ function waterBits(K) {
       P(g, cyl(0.05, 0.05, 1.4, 8), '#9aa3ad', 0, 1.1, 0);
       P(g, box(0.5, 0.03, 0.4), '#253a6f', 0, 1.25, -0.12, { rx: -0.5 });
       P(g, sph(0.09, 10, 8), lampM, 0, 1.86, 0);
-      sign(g, '监测浮标', 0.7, 0.16, 0, 0.22, 0.51, { bg: '#f2c230', fg: '#1d3c44' });
+      sign(g, LL('监测浮标', 'Sensor Buoy'), 0.7, 0.16, 0, 0.22, 0.51, { bg: '#f2c230', fg: '#1d3c44' });
     },
     rail(x0, z0, x1, z1, y = 0, c = '#1d9a9a') {
       // posts and two rails along an edge (y: the deck it stands on); you cannot walk through it
@@ -1382,7 +1396,7 @@ function waterBits(K) {
         P(skin, box(ln, 0.75, 0.05), glassM, lx, 1.575, zz);
         P(skin, box(ln, 0.35, 0.08), bodyM, lx, top - 0.175, zz);
         for (const px of [xa + 0.05, L - 0.05]) P(skin, box(0.1, 0.75, 0.09), bodyM, px, 1.575, zz);
-        sign(skin, '水质监测船', 1.5, 0.26, lx, fl + 0.55, s * (hw - 0.12 + 0.045), { ry: s > 0 ? 0 : Math.PI, bg: hullC, fg: trim });
+        sign(skin, LL('水质监测船', 'Water Testing Boat'), 1.5, 0.26, lx, fl + 0.55, s * (hw - 0.12 + 0.045), { ry: s > 0 ? 0 : Math.PI, bg: hullC, fg: trim });
       }
       // the back wall with its door, the windscreen at the front, the roof, the mast, its light and radar
       P(skin, box(0.08, top - fl, 0.52), bodyM, xa, (fl + top) / 2, -0.84);
@@ -1496,7 +1510,7 @@ function bankBits(K) {
       P(g, box(0.52, 0.36, 0.03), screenMat('chart'), 0, 1.08, 0.2, { rx: -0.3 });
       P(g, box(0.16, 0.02, 0.04), '#2b2f3a', 0.15, 0.82, 0.23);
       P(g, box(0.07, 0.003, 0.1), '#fbfaf3', 0.15, 0.815, 0.27);
-      sign(g, '取号机', 0.46, 0.16, 0, 0.6, 0.232, { bg: '#d39a12', fg: '#ffffff' });
+      sign(g, LL('取号机', 'Queue Ticket'), 0.46, 0.16, 0, 0.6, 0.232, { bg: '#d39a12', fg: '#ffffff' });
       solid(x, z, 0.62, 0.45, ry);
     },
     stand(x, z, ry, text, bg) {
@@ -1516,7 +1530,7 @@ function bankBits(K) {
       const g = at(x, z, ry);
       P(g, box(0.9, 1.8, 0.5), '#c9ced6', 0, 0.9, 0);
       P(g, box(0.9, 0.22, 0.06), '#d39a12', 0, 1.69, 0.25);
-      sign(g, 'ATM 提款机', 0.8, 0.18, 0, 1.69, 0.285, { bg: '#d39a12', fg: '#ffffff' });
+      sign(g, LL('ATM 提款机', 'ATM'), 0.8, 0.18, 0, 1.69, 0.285, { bg: '#d39a12', fg: '#ffffff' });
       P(g, box(0.72, 0.5, 0.05), '#2b3a55', 0, 1.33, 0.25);
       P(g, new THREE.PlaneGeometry(0.46, 0.32), screenMat('chart', 0.55), 0, 1.35, 0.28);
       P(g, box(0.76, 0.06, 0.28), '#e9eef0', 0, 1.02, 0.36, { rx: 0.3 });
@@ -1539,7 +1553,7 @@ function bankBits(K) {
       P(g, box(0.2 * s, 0.03 * s, 0.05 * s), '#2b2f3a', 0, 1.04 * s, -0.05 * s);
       P(g, cyl(0.08 * s, 0.08 * s, 0.02 * s, 16), goldM, 0, 1.13 * s, -0.05 * s, { rx: H });
       P(g, cyl(0.035, 0.035, 1.5, 8), '#3b3f4a', 0.75 * s, 0.75, -0.3 * s);
-      sign(g, '小储户角', 0.8, 0.26, 0.75 * s, 1.55, -0.27 * s, { bg: '#e85d9a', fg: '#ffffff' });
+      sign(g, LL('小储户角', 'Young Savers'), 0.8, 0.26, 0.75 * s, 1.55, -0.27 * s, { bg: '#e85d9a', fg: '#ffffff' });
       round(x, z, 0.65 * s);
     },
     shutter(xw, z, w) {
@@ -1549,7 +1563,7 @@ function bankBits(K) {
         c.fillStyle = '#9aa3ad'; for (let y = 6; y < ch; y += 14) c.fillRect(0, y, cw, 4);
         c.fillStyle = '#7d858f'; c.fillRect(cw * 0.42, ch * 0.88, cw * 0.16, ch * 0.05);
       } });
-      K.board(xw, 2.88, z, { ry: H, w: 2.0, h: 0.4, text: '押运通道', bg: '#2b3a55', fg: '#ffd27a' });
+      K.board(xw, 2.88, z, { ry: H, w: 2.0, h: 0.4, text: LL('押运通道', 'Cash Transport Route'), bg: '#2b3a55', fg: '#ffd27a' });
       const fl = new THREE.Mesh(new THREE.PlaneGeometry(1.2, w), drawMat(144, Math.round(w * 120), (c, cw, ch) => {
         c.fillStyle = '#f2c14b'; c.fillRect(0, 0, cw, ch); c.fillStyle = '#2b2f3a';
         for (let i = -ch; i < cw + ch; i += 40) { c.beginPath(); c.moveTo(i, 0); c.lineTo(i + 20, 0); c.lineTo(i + 20 + ch, ch); c.lineTo(i + ch, ch); c.fill(); }
@@ -1581,7 +1595,7 @@ function bankBits(K) {
         P(g, box(0.3, 0.34, 0.38), '#4a5563', cx, y + 0.17, 0.02);
         P(g, box(0.2, 0.08, 0.005), NOTE[(i + k) % 5], cx, y + 0.24, 0.213);
       }
-      sign(g, 'ATM 钱箱 · 装好待送', 1.6, 0.24, 0, 1.94, 0.1, { bg: '#2b3a55', fg: '#ffffff' });
+      sign(g, LL('ATM 钱箱 · 装好待送', 'ATM Cash Boxes · Ready to Go'), 1.6, 0.24, 0, 1.94, 0.1, { bg: '#2b3a55', fg: '#ffffff' });
       solid(x, z, w, 0.45, ry);
     },
     cage(x, z, ry) {
@@ -1594,7 +1608,7 @@ function bankBits(K) {
         for (const s of [-1, 1]) { P(g, box(1.0, 0.03, 0.03), '#9aa3ad', 0, y, s * 0.33); P(g, box(0.03, 0.03, 0.7), '#9aa3ad', s * 0.48, y, 0); }
       }
       for (let i = 0; i < 10; i++) P(g, box(0.17, 0.06, 0.08), ['#b8a98a', '#a7b39a', '#b9a3b8'][i % 3], (r() - 0.5) * 0.7, 0.26 + r() * 0.2, (r() - 0.5) * 0.45, { ry: r() * 3 });
-      sign(g, '破旧钞票 · 送回中央银行换新', 1.0, 0.2, 0, 0.8, 0.35, { bg: '#5d6d7e', fg: '#ffffff' });
+      sign(g, LL('破旧钞票 · 送回中央银行换新', 'Worn Notes · Swap at Central Bank'), 1.0, 0.2, 0, 0.8, 0.35, { bg: '#5d6d7e', fg: '#ffffff' });
       solid(x, z, 1.0, 0.7, ry);
     },
     vault(x0, x1, z0, z1, dx, look = {}) {
@@ -1614,8 +1628,8 @@ function bankBits(K) {
       P(skin, box(W + 0.1, 0.25, D + 0.1), trimM, cx, Ht + 0.125, cz);
       for (const y of [0.35, 2.55]) for (const s of [-1, 1]) P(skin, box(0.04, 0.1, D), trimM, cx + s * (W / 2 + 0.02), y, cz);
       P(skin, new THREE.TorusGeometry(r + 0.05, 0.1, 8, 40), trimM, dx, cy, z1 + 0.02);
-      sign(skin, '金 库', 1.0, 0.22, dx, Ht + 0.125, z1 + 0.065, { bg: '#2b3a55', fg: '#ffd27a' });
-      sign(skin, '双人双锁 · 定时开门', 1.7, 0.3, (dx + r + x1) / 2 + 0.05, 1.7, z1 + 0.012, { bg: '#2b3a55', fg: '#ffffff' });
+      sign(skin, LL('金 库', 'VAULT'), 1.0, 0.22, dx, Ht + 0.125, z1 + 0.065, { bg: '#2b3a55', fg: '#ffd27a' });
+      sign(skin, LL('双人双锁 · 定时开门', 'Two People, Two Keys · Time Lock'), 1.7, 0.3, (dx + r + x1) / 2 + 0.05, 1.7, z1 + 0.012, { bg: '#2b3a55', fg: '#ffffff' });
       K.fades.push({ group: skin, inside: ppl, test: (px, pz) => px > x0 && px < x1 && pz > z0 && pz < z1 + 0.35 });
       // where you cannot walk: the walls, but for the gap through the hole
       const gl = dx - 1.05, gr = dx + 1.05;
@@ -1644,7 +1658,7 @@ function bankBits(K) {
           y += ch;
         }
       } });
-      sign(g, '保管箱', 0.9, 0.22, cx, 2.52, bz + 0.16, { bg: '#2b3a55', fg: '#ffd27a' });
+      sign(g, LL('保管箱', 'Safe Deposit Boxes'), 0.9, 0.22, cx, 2.52, bz + 0.16, { bg: '#2b3a55', fg: '#ffd27a' });
       solid(cx, bz, W - 2 * t, 0.3);
       // shelves of bundled notes along the -x wall, facing into the room
       {
@@ -1656,7 +1670,7 @@ function bankBits(K) {
           P(s, box(sl, 0.04, 0.5), '#9aa3ad', 0, y, 0);
           if (i < 3) for (let k = 0; k < 8; k++) for (const zz of [-0.1, 0.1]) B.stack(s, -sl / 2 + 0.3 + k * 0.37, y + 0.02, zz, NOTE[(k + i * 2) % 5], 3 + ((k + i) % 4));
         }
-        sign(s, '现金', 0.6, 0.2, 0, 1.92, 0.26, { bg: '#2b3a55', fg: '#ffd27a' });
+        sign(s, LL('现金', 'Cash'), 0.6, 0.2, 0, 1.92, 0.26, { bg: '#2b3a55', fg: '#ffd27a' });
         solid(sx, cz + 0.35, 0.5, sl);
       }
       // gold bars on a pallet by the +x wall
@@ -1664,7 +1678,7 @@ function bankBits(K) {
         const gx = x1 - t - 0.65, gz = cz + 0.75, p = at(gx, gz);
         P(p, box(1.0, 0.12, 0.7), '#7d858f', 0, 0.06, 0);
         for (let L = 0; L < 3; L++) for (let i = 0; i < 4 - L; i++) for (const j of [-1, 1]) P(p, box(0.22, 0.07, 0.11), goldM, (i - (3 - L) / 2) * 0.24, 0.155 + L * 0.072, j * 0.065);
-        sign(p, '金条', 0.4, 0.14, 0, 0.06, 0.355, { bg: '#2b3a55', fg: '#ffd27a' });
+        sign(p, LL('金条', 'Gold'), 0.4, 0.14, 0, 0.06, 0.355, { bg: '#2b3a55', fg: '#ffd27a' });
         solid(gx, gz, 1.0, 0.7);
       }
       // the counting table in the back corner, someone counting at it
@@ -1706,7 +1720,7 @@ function bankBits(K) {
           c.strokeStyle = '#2b2f3a'; c.lineWidth = 3; c.beginPath();
           c.moveTo(ox, oy); c.lineTo(ox, oy + rr * 0.8); c.moveTo(ox, oy); c.lineTo(ox - rr * 0.48, oy + rr * 0.13); c.stroke();
         }
-        c.fillStyle = '#ffd27a'; c.font = `900 ${Math.round(h * 0.15)}px ${FONT}`; c.textAlign = 'center'; c.fillText('定时锁 · 早上 8:30 才能打开', w / 2, h * 0.88);
+        c.fillStyle = '#ffd27a'; c.font = `900 ${Math.round(h * 0.15)}px ${FONT}`; c.textAlign = 'center'; c.fillText(LL('定时锁 · 早上 8:30 才能打开', 'Time lock · opens 8:30 am'), w / 2, h * 0.88, w - 8);
       }));
       tl.rotation.y = Math.PI; tl.position.set(r, cy + 0.15, -0.556); dg.add(tl);
       // the open door, seen from above, runs from the hinge out toward +z
@@ -1824,7 +1838,7 @@ function hotelBits(K) {
       for (const s of [-1, 1]) P(g, box(3.2, 0.04, 0.5), '#9aa3ad', 0, 0.82, s * 0.72);
       P(g, box(3.0, 0.02, 0.6), clothM, 0, 0.86, 0.75);
       for (let i = 0; i < 3; i++) P(g, box(0.7, 0.05 + i * 0.02, 0.4), clothM, -1.0 + i * 1.0, 0.87 + i * 0.01, -0.72);
-      sign(g, '小心烫 · 手不要靠近', 1.5, 0.22, 0, 0.55, 0.505, { bg: '#e8694f', fg: '#ffffff' });
+      sign(g, LL('小心烫 · 手不要靠近', 'Hot! · Keep Hands Away'), 1.5, 0.22, 0, 0.55, 0.505, { bg: '#e8694f', fg: '#ffffff' });
       solid(x, z, 3.4, 2.0);
       return g;
     },
@@ -1906,7 +1920,7 @@ function hotelBits(K) {
       for (const x of [gl, gr]) P(skin, box(0.08, 2.2, t + 0.04), trimM, x, 1.1, z1 - t / 2);
       P(skin, box(gr - gl + 0.08, 0.08, t + 0.04), trimM, dx, 2.2, z1 - t / 2);
       sign(skin, '1806', 0.56, 0.22, gl - 0.45, 1.65, z1 + 0.005, { bg: '#8a6a4a', fg: '#ffffff' });
-      sign(skin, '请即打扫', 0.56, 0.2, gl - 0.45, 1.3, z1 + 0.005, { bg: '#2a9d8f', fg: '#ffffff' });
+      sign(skin, LL('请即打扫', 'Please Clean'), 0.56, 0.2, gl - 0.45, 1.3, z1 + 0.005, { bg: '#2a9d8f', fg: '#ffffff' });
       K.fades.push({ group: skin, inside: ppl, test: (px, pz) => px > x0 && px < x1 && pz > z0 && pz < z1 + 0.35 });
       solid(cx, z0 + t / 2, W, t);
       for (const s of [-1, 1]) solid(cx + s * (W / 2 - t / 2), cz, t, D);
@@ -1988,7 +2002,7 @@ function artBits(K) {
       // the art shuttle backed up to the loading bay: padded walls, crates strapped to rails, the air kept steady all the way
       const L = 4.4, fl = 0.8;
       return boxVan(K, xr, zc, {
-        L, fl, body: '#f4f1ea', band: '#a04fc9', stripe: '#f2b632', label: '艺术品运输', lining: '#7d8796', floor: '#5d6670',
+        L, fl, body: '#f4f1ea', band: '#a04fc9', stripe: '#f2b632', label: LL('艺术品运输', 'Art Transport'), lining: '#7d8796', floor: '#5d6670',
         roof: (skin, { top }) => {
           // the climate unit on the front of the box, above the cab
           const um = soft({ color: '#d9dde2' }), gm = soft({ color: '#6b7079' });
@@ -2008,13 +2022,13 @@ function artBits(K) {
             if (label) sign(g, label, Math.min(0.9, w - 0.6), 0.22, x, fl + h * 0.62, z + Math.sign(-z) * (d / 2 + 0.012), { ry: z > 0 ? Math.PI : 0, bg: '#efe2c4', fg: '#7a4a2a' });
             solid(X + x, Z + z, w, d);
           };
-          crate(1.8, -(hw - 0.33), 2.4, 1.8, 0.3, '此面向上 ↑');
-          crate(0.9, hw - 0.48, 0.9, 0.9, 0.6, '小心轻放');
+          crate(1.8, -(hw - 0.33), 2.4, 1.8, 0.3, LL('此面向上 ↑', 'This Way Up ↑'));
+          crate(0.9, hw - 0.48, 0.9, 0.9, 0.6, LL('小心轻放', 'Fragile'));
           crate(2.5, hw - 0.43, 0.7, 1.2, 0.5, '');
           // the climate display on the front wall: the air in here stays the same from door to door
           K.board(X + L - 0.12, fl + 1.95, Z, { ry: -H, w: 0.9, h: 0.5, glow: 0.5, draw: (x, w, h) => {
             x.fillStyle = '#16233a'; x.fillRect(0, 0, w, h); x.textAlign = 'center';
-            x.fillStyle = '#ffffff'; x.font = `700 ${h * 0.2}px ${FONT}`; x.fillText('恒温恒湿', w / 2, h * 0.27);
+            x.fillStyle = '#ffffff'; x.font = `700 ${h * 0.2}px ${FONT}`; x.fillText(LL('恒温恒湿', 'Climate Control'), w / 2, h * 0.27, w * 0.94);
             x.fillStyle = '#5fd38d'; x.font = `900 ${h * 0.36}px ${FONT}`; x.fillText('21°C · 55%', w / 2, h * 0.76);
           } });
         },
@@ -2058,7 +2072,7 @@ function artBits(K) {
       if (kind === 'knot') P(g, new THREE.TorusKnotGeometry(0.26, 0.08, 64, 8), '#b8a982', 0, 1.42, 0);
       else if (kind === 'egg') P(g, sph(0.34, 16, 12), '#2a8c84', 0, 1.38, 0, { s: [1, 1.3, 0.8] });
       else ['#e8694f', '#f2b632', '#4d8ff0'].forEach((c, i) => P(g, box(0.5 - i * 0.1, 0.24, 0.5 - i * 0.1), c, 0, 1.12 + i * 0.24, 0, { ry: i * 0.4 }));
-      sign(g, '请勿触摸', 0.6, 0.16, 0, 0.78, 0.455, { bg: '#fbfaf6', fg: '#a3263a' });
+      sign(g, LL('请勿触摸', 'Do Not Touch'), 0.6, 0.16, 0, 0.78, 0.455, { bg: '#fbfaf6', fg: '#a3263a' });
       solid(x, z, 0.9, 0.9);
       if (rope) K.posts(x - 0.9, z + 0.95, x + 0.9, z + 0.95, '#a3263a');
       return g;
@@ -2127,7 +2141,7 @@ function artBits(K) {
           m.quaternion.setFromUnitVectors(Y, n);
         }
       }
-      sign(g, '滨海艺术中心模型', 1.2, 0.2, 0, 0.5, 0.71, { bg: '#fbfaf6', fg: '#5a3b6b' });
+      sign(g, LL('滨海艺术中心模型', 'Esplanade Model'), 1.2, 0.2, 0, 0.5, 0.71, { bg: '#fbfaf6', fg: '#5a3b6b' });
       solid(x, z, 1.9, 1.4);
       return g;
     },
@@ -2143,11 +2157,11 @@ export const LAYOUTS = {
   rocket: {
     size: [44, 34], door: -8, wall: '#e9edf1', outer: 'glass', accent: '#3a6ea5',
     rooms: [
-      ['出发大厅', -22, 5, 6, 17, 'stone', '#e6e2d8'], ['安检区', 6, 5, 22, 17, 'tile', '#dde2e6'],
-      ['出入境检查', 6, -5, 22, 5, 'tile', '#d9e1e8'], ['海关 · 入境', -6, -5, 6, 5, 'tile', '#e3dfd3'],
-      ['登机口', -22, -5, -6, 5, 'carpet', '#5f7fa6'], ['登机廊桥', -9.85, -10.5, -6.4, -5, 'none', ''], ['机舱', -14, -16.9, -9.85, -6.45, 'none', ''],
-      ['维修机库', -22, -17, 8, -5, 'grid', '#c6cbd0'],
-      ['航班控制室', 8, -17, 22, -5, 'carpet', '#4f5f73'],
+      [LL('出发大厅', 'Departure Hall'), -22, 5, 6, 17, 'stone', '#e6e2d8'], [LL('安检区', 'Security'), 6, 5, 22, 17, 'tile', '#dde2e6'],
+      [LL('出入境检查', 'Immigration'), 6, -5, 22, 5, 'tile', '#d9e1e8'], [LL('海关 · 入境', 'Customs · Arrivals'), -6, -5, 6, 5, 'tile', '#e3dfd3'],
+      [LL('登机口', 'Boarding Gate'), -22, -5, -6, 5, 'carpet', '#5f7fa6'], [LL('登机廊桥', 'Jet Bridge'), -9.85, -10.5, -6.4, -5, 'none', ''], [LL('机舱', 'Cabin'), -14, -16.9, -9.85, -6.45, 'none', ''],
+      [LL('维修机库', 'Maintenance Hangar'), -22, -17, 8, -5, 'grid', '#c6cbd0'],
+      [LL('航班控制室', 'Flight Control'), 8, -17, 22, -5, 'carpet', '#4f5f73'],
     ],
     walls: [[6, 5, 6, 17, 11], [-22, 5, 22, 5, -14, 14.5], [6, -5, 6, 5, 0], [-6, -5, -6, 5, 0], [-22, -5, 22, -5, -14, -8, 0, 15], [8, -17, 8, -5, -11]],
     glass: [[-22, -5, -6, -5]],
@@ -2157,10 +2171,11 @@ export const LAYOUTS = {
       [-19, -14.5, -10, -5.5].forEach((x, i) => A.checkin(x, 7.4, i + 1));
       K.board(-21.85, 2.1, 12, { ry: H, w: 5.6, h: 2.6, glow: 0.35, draw: (x, w, h) => {
         x.fillStyle = '#16233a'; x.fillRect(0, 0, w, h); x.font = `900 ${h * 0.09}px ${FONT}`; x.fillStyle = '#ffd27a';
-        x.fillText('出发 DEPARTURES', w * 0.04, h * 0.12);
-        const rows = [['DP 101', '曼谷', '09:40', 'B5', '登机'], ['DP 215', '悉尼', '10:15', 'B7', '准时'], ['DP 088', '东京', '10:50', 'C2', '准时'], ['DP 362', '伦敦', '11:30', 'A9', '值机'], ['DP 470', '雅加达', '12:05', 'B3', '准时'], ['DP 519', '上海', '12:40', 'C6', '延误']];
+        x.fillText(LL('出发 DEPARTURES', 'DEPARTURES'), w * 0.04, h * 0.12);
+        const late = LL('延误', 'Delayed');
+        const rows = [['DP 101', LL('曼谷', 'Bangkok'), '09:40', 'B5', LL('登机', 'Boarding')], ['DP 215', LL('悉尼', 'Sydney'), '10:15', 'B7', LL('准时', 'On Time')], ['DP 088', LL('东京', 'Tokyo'), '10:50', 'C2', LL('准时', 'On Time')], ['DP 362', LL('伦敦', 'London'), '11:30', 'A9', LL('值机', 'Check-in')], ['DP 470', LL('雅加达', 'Jakarta'), '12:05', 'B3', LL('准时', 'On Time')], ['DP 519', LL('上海', 'Shanghai'), '12:40', 'C6', late]];
         x.font = `700 ${h * 0.075}px ${FONT}`;
-        rows.forEach((r, i) => r.forEach((s, j) => { x.fillStyle = j === 4 ? (s === '延误' ? '#ff7a6b' : '#5fd38d') : '#ffffff'; x.fillText(s, w * [0.04, 0.24, 0.46, 0.66, 0.8][j], h * (0.27 + i * 0.125)); }));
+        rows.forEach((r, i) => r.forEach((s, j) => { x.fillStyle = j === 4 ? (s === late ? '#ff7a6b' : '#5fd38d') : '#ffffff'; x.fillText(s, w * [0.04, 0.24, 0.46, 0.66, 0.8][j], h * (0.27 + i * 0.125)); }));
       } });
       K.seats(-16.5, 14, { n: 6, color: '#3a6ea5' }); K.seats(-0.5, 14, { n: 5, color: '#3a6ea5' });
       K.plant(-12.2, 16.2); K.plant(-3.8, 16.2); K.plant(4.8, 9);
@@ -2169,33 +2184,33 @@ export const LAYOUTS = {
       A.xray(10.5, 10.4, 0); A.archGate(12.9, 10.6); A.xray(17, 10.4, 0); A.archGate(19.4, 10.6);
       K.table(10.5, 14.4, { w: 1.4, d: 0.6, color: '#b9c0c8', items: (g, h) => { for (let i = 0; i < 3; i++) K.P(g, box(0.5, 0.12 + i * 0.12, 0.4), '#9aa3ad', 0, h + 0.06 + i * 0.06, 0); } });
       K.table(17, 14.4, { w: 1.4, d: 0.6, color: '#b9c0c8', items: (g, h) => { for (let i = 0; i < 3; i++) K.P(g, box(0.5, 0.12 + i * 0.12, 0.4), '#9aa3ad', 0, h + 0.06 + i * 0.06, 0); } });
-      K.board(9.2, 2.3, 5.2, { w: 3.8, h: 0.6, text: '安全检查 · 请取出液体和电子产品', bg: '#2d3d4f', fg: '#ffffff' });
+      K.board(9.2, 2.3, 5.2, { w: 3.8, h: 0.6, text: LL('安全检查 · 请取出液体和电子产品', 'Security · Liquids & Gadgets Out'), bg: '#2d3d4f', fg: '#ffffff' });
       K.plant(21, 16.2);
       // immigration: travellers queue from the security side, show their passports, then walk on to the gates
       A.booth(10.6, 0.6, 0); A.booth(18.4, 0.6, 0);
       K.posts(9.4, 2.4, 9.4, 4.4); K.posts(11.8, 2.4, 11.8, 4.4); K.posts(17.2, 2.4, 17.2, 4.4); K.posts(19.6, 2.4, 19.6, 4.4);
-      K.board(9.4, 2.3, -4.8, { w: 3.6, h: 0.6, text: '出入境检查 · 请准备好护照', bg: '#2d3d4f', fg: '#ffffff' });
+      K.board(9.4, 2.3, -4.8, { w: 3.6, h: 0.6, text: LL('出入境检查 · 请准备好护照', 'Immigration · Passports Ready'), bg: '#2d3d4f', fg: '#ffffff' });
       // customs (for arriving travellers)
       K.counter(0, -2.2, { w: 3.6, d: 1.0, color: '#c9ced6', top: '#e9eef0', band: '#2a9d8f' });
       K.crate(-0.6, -2.2, { w: 0.8, h: 0.35, d: 0.5, color: '#e8694f' }).position.y = 1.08;
       K.rug(-3, 2.2, 2.2, 5, '#c0392b'); K.rug(3, 2.2, 2.2, 5, '#2f8f4e');
-      K.board(-3, 2.6, -4.8, { w: 2.6, h: 0.55, text: '红色通道 · 有物品申报', bg: '#c0392b', fg: '#ffffff' });
-      K.board(3, 2.6, -4.8, { w: 2.6, h: 0.55, text: '绿色通道 · 无物品申报', bg: '#2f8f4e', fg: '#ffffff' });
+      K.board(-3, 2.6, -4.8, { w: 2.6, h: 0.55, text: LL('红色通道 · 有物品申报', 'Red Channel · Goods to Declare'), bg: '#c0392b', fg: '#ffffff' });
+      K.board(3, 2.6, -4.8, { w: 2.6, h: 0.55, text: LL('绿色通道 · 无物品申报', 'Green Channel · Nothing to Declare'), bg: '#2f8f4e', fg: '#ffffff' });
       // gate lounge, looking out over the hangar through the glass
       K.seats(-18.5, 2.2, { n: 5, ry: Math.PI, color: '#f2b632' }); K.seats(-12.5, 2.2, { n: 5, ry: Math.PI, color: '#f2b632' });
       K.seats(-18.5, 0.2, { n: 5, color: '#f2b632' }); K.seats(-12.5, 0.2, { n: 5, color: '#f2b632' });
       K.counter(-11.2, -3.5, { w: 1.8, d: 0.7, color: '#3a6ea5', top: '#e9eef0' });
-      K.board(-11.2, 2.5, -4.75, { w: 2.2, h: 0.5, text: 'B5 · 登机', bg: '#16233a', fg: '#5fd38d' });
+      K.board(-11.2, 2.5, -4.75, { w: 2.2, h: 0.5, text: LL('B5 · 登机', 'B5 · Boarding'), bg: '#16233a', fg: '#5fd38d' });
       // the jet bridge leaves through the glass beside the boarding counter and docks at the plane's front door
       A.jetBridge(-9.6, -6.4, -5, -8.9, -10.5, -9.85, 1.6);
-      K.board(-21.85, 2.2, 0, { ry: H, w: 2.6, h: 0.9, text: '登机口 B5 · 曼谷', bg: '#16233a', fg: '#ffd27a' });
+      K.board(-21.85, 2.2, 0, { ry: H, w: 2.6, h: 0.9, text: LL('登机口 B5 · 曼谷', 'Gate B5 · Bangkok'), bg: '#16233a', fg: '#ffd27a' });
       // hangar
       A.plane(-12, -9.2);
       A.engineStand(2, -13.6);
       A.toolChest(-1, -16.4); A.toolChest(5, -16.4);
       K.desk(5.4, -9.3, { w: 1.6, color: '#c9ced6', pc: 'chart', chair: false });
       A.tug(-19.6, -14.5); A.cart(-19.6, -10.5);
-      K.board(-7, 2.7, -16.85, { w: 4, h: 0.6, text: '维修机库 · 安全第一', bg: '#f2b632', fg: '#2d3d4f' });
+      K.board(-7, 2.7, -16.85, { w: 4, h: 0.6, text: LL('维修机库 · 安全第一', 'Maintenance Hangar · Safety First'), bg: '#f2b632', fg: '#2d3d4f' });
       // operations control
       K.board(15, 2.0, -16.85, { w: 9, h: 2.4, draw: (x, w, h) => SCREEN.map(x, w, h), glow: 0.4 });
       for (const x of [11.6, 15, 18.4]) K.desk(x, -12.4, { w: 2.4, pc: 'map', two: 'chart', color: '#3b4a5f', legsC: '#2b2f3a' });
@@ -2221,32 +2236,32 @@ export const LAYOUTS = {
     // Ambulances bring the most urgent patients straight to the resuscitation room; children who stay go to the ward.
     size: [44, 34], door: 0, wall: '#eef3ef', outer: 'plain', accent: '#e85d75',
     rooms: [
-      ['大厅 · 挂号', -11, 6, 11, 17, 'terrazzo', '#e7eee8'], ['分诊台', -22, 6, -11, 17, 'tile', '#e5efec'], ['缴费 · 药房', 11, 6, 22, 17, 'tile', '#f0ebe0'],
-      ['候诊区', -22, -5, -11, 6, 'wood', '#e3c9a0'], ['诊室', -11, -5, 0, 6, 'tile', '#eaf1f5'], ['化验室', 0, -5, 11, 6, 'grid', '#dce6ea'], ['X 光室', 11, -5, 22, 6, 'grid', '#d6dbe7'],
-      ['主任办公室', -22, -17, -13, -5, 'wood', '#d9c3a0'], ['儿童病房', -13, -17, 0, -5, 'carpet', '#cfe3ee'], ['急诊抢救室', 0, -17, 10, -5, 'tile', '#eee4e4'],
-      ['救护车', 13.4, -12.75, 17.4, -10.25, 'none', ''], ['救护车停靠区', 10, -17, 22, -5, 'stone', '#b9bec4'],
+      [LL('大厅 · 挂号', 'Lobby · Registration'), -11, 6, 11, 17, 'terrazzo', '#e7eee8'], [LL('分诊台', 'Triage'), -22, 6, -11, 17, 'tile', '#e5efec'], [LL('缴费 · 药房', 'Payment · Pharmacy'), 11, 6, 22, 17, 'tile', '#f0ebe0'],
+      [LL('候诊区', 'Waiting Area'), -22, -5, -11, 6, 'wood', '#e3c9a0'], [LL('诊室', 'Consult Room'), -11, -5, 0, 6, 'tile', '#eaf1f5'], [LL('化验室', 'Lab'), 0, -5, 11, 6, 'grid', '#dce6ea'], [LL('X 光室', 'X-ray Room'), 11, -5, 22, 6, 'grid', '#d6dbe7'],
+      [LL('主任办公室', "Head Doctor's Office"), -22, -17, -13, -5, 'wood', '#d9c3a0'], [LL('儿童病房', "Children's Ward"), -13, -17, 0, -5, 'carpet', '#cfe3ee'], [LL('急诊抢救室', 'Emergency Room'), 0, -17, 10, -5, 'tile', '#eee4e4'],
+      [LL('救护车', 'Ambulance'), 13.4, -12.75, 17.4, -10.25, 'none', ''], [LL('救护车停靠区', 'Ambulance Bay'), 10, -17, 22, -5, 'stone', '#b9bec4'],
     ],
     walls: [[-22, 6, 22, 6, -16.5, 16.5], [-11, 6, -11, 17, 11.5], [11, 6, 11, 17, 11.5], [-11, -5, -11, 6, 0.5], [0, -5, 0, 6, 0.5], [11, -5, 11, 6, 0.5],
       [-22, -5, 22, -5, -6.5, 7.5], [-13, -17, -13, -5, -11], [0, -17, 0, -5, -11], [10, -17, 10, -5, -11.5]],
     props(K) {
       const D = hospitalBits(K);
       const step = (x, z, text, ry = 0, bg = '#e85d75') => K.board(x, 2.55, z, { ry, w: 3.2, h: 0.55, text, bg, fg: '#ffffff' });
-      const queue = (a, b) => (x, w, h) => { x.fillStyle = '#16233a'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd27a'; x.font = `900 ${h * 0.2}px ${FONT}`; x.fillText(a, w * 0.08, h * 0.38); x.fillStyle = '#ffffff'; x.fillText(b, w * 0.08, h * 0.75); };
+      const queue = (a, b) => (x, w, h) => { x.fillStyle = '#16233a'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffd27a'; x.font = `900 ${h * 0.2}px ${FONT}`; x.fillText(a, w * 0.08, h * 0.38, w * 0.86); x.fillStyle = '#ffffff'; x.fillText(b, w * 0.08, h * 0.75, w * 0.86); };
       // ① lobby: registration, a queue-number machine and a poster of the whole visit
-      K.board(0, 2.7, 16.8, { ry: Math.PI, w: 4.4, h: 0.6, text: '中心医院 · 儿科急诊', bg: '#e85d75', fg: '#ffffff' });
+      K.board(0, 2.7, 16.8, { ry: Math.PI, w: 4.4, h: 0.6, text: LL('中心医院 · 儿科急诊', "Central Hospital · Children's Emergency"), bg: '#e85d75', fg: '#ffffff' });
       K.counter(-6, 9.4, { w: 4, d: 0.9, color: '#f7d6dd', band: '#e85d75' });
       K.monitor(K.at(-7, 9.4, Math.PI), 0, 1.12, 0, 'chart', 0.4); K.monitor(K.at(-5, 9.4, Math.PI), 0, 1.12, 0, 'chart', 0.4);
-      step(-6, 6.2, '① 挂号 · 登记');
-      D.kiosk(-2.2, 13.2, 0, '取号机');
+      step(-6, 6.2, LL('① 挂号 · 登记', '① Registration · Sign In'));
+      D.kiosk(-2.2, 13.2, 0, LL('取号机', 'Queue Ticket'));
       K.board(5, 1.9, 6.2, { w: 5.4, h: 1.7, draw: (x, w, h) => {
         x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.textAlign = 'center';
-        x.fillStyle = '#e85d75'; x.font = `900 ${h * 0.15}px ${FONT}`; x.fillText('看病流程', w / 2, h * 0.19);
-        const steps = ['挂号', '分诊', '候诊', '看医生', '检查', '缴费取药'], cols = ['#e85d75', '#2a9d8f', '#d39a12', '#4d8ff0', '#9b6fe0', '#5aac5f'], cw = w / 6;
+        x.fillStyle = '#e85d75'; x.font = `900 ${h * 0.15}px ${FONT}`; x.fillText(LL('看病流程', 'A Visit to the Doctor'), w / 2, h * 0.19, w * 0.94);
+        const steps = [LL('挂号', 'Register'), LL('分诊', 'Triage'), LL('候诊', 'Wait'), LL('看医生', 'Doctor'), LL('检查', 'Tests'), LL('缴费取药', 'Pay & Medicine')], cols = ['#e85d75', '#2a9d8f', '#d39a12', '#4d8ff0', '#9b6fe0', '#5aac5f'], cw = w / 6;
         steps.forEach((s, i) => {
           const cx = cw * (i + 0.5), cy = h * 0.52;
           x.fillStyle = cols[i]; x.beginPath(); x.arc(cx, cy, h * 0.14, 0, 7); x.fill();
           x.fillStyle = '#ffffff'; x.font = `900 ${h * 0.15}px ${FONT}`; x.fillText(String(i + 1), cx, cy + h * 0.055);
-          x.fillStyle = '#1d3c44'; x.font = `700 ${h * 0.11}px ${FONT}`; x.fillText(s, cx, h * 0.86);
+          x.fillStyle = '#1d3c44'; x.font = `700 ${h * 0.11}px ${FONT}`; x.fillText(s, cx, h * 0.86, cw * 0.94);
           if (i < 5) { x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(cx + cw * 0.36, cy - h * 0.05); x.lineTo(cx + cw * 0.36 + h * 0.07, cy); x.lineTo(cx + cw * 0.36, cy + h * 0.05); x.fill(); }
         });
       } });
@@ -2256,7 +2271,7 @@ export const LAYOUTS = {
       // ② triage: weight and height, temperature, heart rate and oxygen; a sink for hand washing
       K.counter(-16.5, 14.7, { w: 4.6, d: 0.9, color: '#bfe3e8', band: '#2a9d8f' });
       K.monitor(K.at(-18.2, 14.7, Math.PI), 0, 1.12, 0, 'vitals', 0.4); K.monitor(K.at(-15, 14.7, Math.PI), 0, 1.12, 0, 'vitals', 0.4);
-      step(-16.5, 16.8, '② 分诊 · 量体温', Math.PI, '#2a9d8f');
+      step(-16.5, 16.8, LL('② 分诊 · 量体温', '② Triage · Temperature'), Math.PI, '#2a9d8f');
       D.scale(-12.4, 15.6);
       K.board(-11.2, 1.25, 15.2, { ry: -H, w: 0.5, h: 1.5, draw: (x, w, h) => {
         x.fillStyle = '#fff7e0'; x.fillRect(0, 0, w, h); x.fillStyle = '#e85d75';
@@ -2265,13 +2280,13 @@ export const LAYOUTS = {
       K.seats(-16.5, 9.6, { n: 4, color: '#7fc3b8' });
       K.sink(-21.45, 9.5, { ry: H, w: 0.9 });
       // ③ waiting room: seats facing the queue screen, and a play corner
-      K.board(-21.85, 2.1, 1.2, { ry: H, w: 3.2, h: 1.5, glow: 0.3, draw: queue('请 A023 号', '到 1 号诊室') });
+      K.board(-21.85, 2.1, 1.2, { ry: H, w: 3.2, h: 1.5, glow: 0.3, draw: queue(LL('请 A023 号', 'Number A023'), LL('到 1 号诊室', 'Go to Room 1')) });
       const wa = K.seats(-18.4, 1.2, { n: 5, ry: -H, color: '#7fc3b8' }), wb = K.seats(-15.8, 1.2, { n: 5, ry: -H, color: '#7fc3b8' });
       seatPerson(wa, -1.24, 0, { skin: 2, hair: 'long', hairColor: 0, outfit: '#e8694f', pants: 1 }, { turn: 0.45 });
       seatPerson(wa, -0.62, 0, { age: 'kid', skin: 2, hair: 'short', hairColor: 0, outfit: '#f2b632', pants: 0 }, { turn: -0.35, tilt: 0.1 });
       seatPerson(wb, 0.62, 0, { skin: 0, hair: 'bun', hairColor: '#d9d4cc', outfit: '#9b6fe0', pants: 4, extra: 'glasses' }, { turn: 0.3 });
       seatPerson(wb, 1.24, 0, { age: 'kid', skin: 0, hair: 'twin', hairColor: 2, outfit: '#5aac5f', pants: 3, extra: 'clip' }, { sleep: true, tilt: -0.3 });
-      step(-16.5, 5.8, '③ 候诊区', Math.PI, '#d39a12');
+      step(-16.5, 5.8, LL('③ 候诊区', '③ Waiting Area'), Math.PI, '#d39a12');
       K.rug(-14.6, -2.4, 4.2, 3.2, '#ffd27a');
       for (const [x, z, c] of [[-15.7, -1.8, '#e8694f'], [-15.1, -1.6, '#4d8ff0'], [-13.8, -3.2, '#5aac5f'], [-15.4, -3.4, '#f2b632']]) { const g = K.at(x, z); K.P(g, box(0.35, 0.35, 0.35), c, 0, 0.18, 0); }
       K.table(-13.6, -1.6, { w: 1.2, d: 0.8, h: 0.5, color: '#9fd8ff' });
@@ -2281,7 +2296,7 @@ export const LAYOUTS = {
       K.bed(-9.7, -4.3, { kind: 'hospital', ry: H, color: '#bfe3e8' });
       K.board(-10.85, 1.6, 4.0, { ry: H, w: 1.0, h: 1.4, draw: (x, w, h) => { x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = '#1d3c44'; ['E', 'ㄇ E', 'Ш E ㄇ', 'E Ш ㄇ E'].forEach((s, i) => { x.font = `900 ${h * (0.16 - i * 0.03)}px ${FONT}`; x.textAlign = 'center'; x.fillText(s, w / 2, h * (0.2 + i * 0.22)); }); } });
       K.cabinet(-1.2, 5.5, { w: 1.4, h: 1.6, d: 0.45, ry: Math.PI });
-      step(-5.5, 5.8, '④ 诊室 · 看医生', Math.PI, '#4d8ff0');
+      step(-5.5, 5.8, LL('④ 诊室 · 看医生', '④ Consult Room · See the Doctor'), Math.PI, '#4d8ff0');
       // ⑤ tests: a blood-test chair and lab bench, then X-ray
       D.drawChair(2.2, 4.2, Math.PI);
       K.table(3.5, 4.6, { w: 1.0, d: 0.6, color: '#e9eef0', items: (g, h) => { for (let i = 0; i < 4; i++) K.P(g, cyl(0.03, 0.03, 0.18, 8), ['#e8694f', '#9b6fe0', '#4d8ff0', '#f2b632'][i], -0.3 + i * 0.2, h + 0.1, 0); } });
@@ -2292,7 +2307,7 @@ export const LAYOUTS = {
       } });
       K.machine(6.4, 5.3, { w: 1.4, h: 1.1, d: 0.8, ry: Math.PI, color: '#e9eef0' });
       K.fridge(9.2, 5.4, { ry: Math.PI });
-      step(4.5, 5.8, '⑤ 化验 · 抽血', Math.PI, '#9b6fe0');
+      step(4.5, 5.8, LL('⑤ 化验 · 抽血', '⑤ Lab · Blood Test'), Math.PI, '#9b6fe0');
       const xr = K.at(18.5, -1.0);
       K.P(xr, box(1.0, 0.75, 2.2), '#e9eef0', 0, 0.375, 0); K.P(xr, box(0.9, 0.06, 2.1), '#bfe3e8', 0, 0.78, 0);
       K.P(xr, box(0.25, 2.6, 0.25), '#c9d0d6', 0.9, 1.3, -0.8); K.P(xr, box(1.0, 0.25, 0.4), '#c9d0d6', 0.4, 2.4, -0.8); K.P(xr, box(0.6, 0.3, 0.6), '#e9eef0', 0, 2.1, -0.8);
@@ -2300,14 +2315,14 @@ export const LAYOUTS = {
       K.board(21.85, 1.8, 2.6, { ry: -H, w: 1.4, h: 1.2, glow: 0.45, draw: (x, w, h) => SCREEN.xray(x, w, h) });
       const lead = K.at(14.0, -3.6); K.P(lead, box(2.4, 1.1, 0.25), '#d9dde2', 0, 0.55, 0); K.P(lead, box(2.4, 0.9, 0.08), soft({ color: '#cfeaf4', transparent: true, opacity: 0.35, depthWrite: false }), 0, 1.55, 0).castShadow = false; K.solid(14.0, -3.6, 2.4, 0.3);
       K.monitor(lead, -0.6, 1.1, 0.2, 'xray', 0.4);
-      step(16.5, -4.8, '⑤ X 光检查', 0, '#9b6fe0');
+      step(16.5, -4.8, LL('⑤ X 光检查', '⑤ X-ray'), 0, '#9b6fe0');
       // ⑥ pay at the machines, then collect the medicine
-      D.kiosk(12.6, 16.3, Math.PI, '缴费机'); D.kiosk(13.6, 16.3, Math.PI, '缴费机');
+      D.kiosk(12.6, 16.3, Math.PI, LL('缴费机', 'Pay Here')); D.kiosk(13.6, 16.3, Math.PI, LL('缴费机', 'Pay Here'));
       K.counter(18.4, 14.8, { w: 5.0, d: 0.9, color: '#f4e3c3', band: '#d39a12', glass: true });
       K.shelf(17.2, 16.6, { w: 2.4, ry: Math.PI, fill: 'bottles', color: '#e9eef0' }); K.shelf(19.8, 16.6, { w: 2.4, ry: Math.PI, fill: 'bottles', color: '#e9eef0' });
-      K.board(21.85, 2.1, 10.5, { ry: -H, w: 3, h: 1.4, glow: 0.3, draw: queue('请 A023 号', '到 2 号窗口取药') });
+      K.board(21.85, 2.1, 10.5, { ry: -H, w: 3, h: 1.4, glow: 0.3, draw: queue(LL('请 A023 号', 'Number A023'), LL('到 2 号窗口取药', 'Medicine: Window 2')) });
       K.seats(16.5, 10.0, { n: 5, color: '#7fc3b8' });
-      step(16.5, 6.2, '⑥ 缴费 · 取药', 0, '#5aac5f');
+      step(16.5, 6.2, LL('⑥ 缴费 · 取药', '⑥ Pay · Get Medicine'), 0, '#5aac5f');
       // the children's ward: four beds, three of them taken; parents keep their children company
       const beds = [-11, -8, -5, -2].map(x => K.bed(x, -15.75, { kind: 'hospital', color: '#ffffff' }));
       bedPerson(beds[0], { age: 'kid', skin: 1, hair: 'short', hairColor: 1, outfit: '#9fd3e6', pants: 0 }, { turn: 0.35 }, '#f7c9d3');
@@ -2322,23 +2337,23 @@ export const LAYOUTS = {
       D.ivPole(-8.8, -16.0);
       D.cart(-7.6, -11.2, { color: '#4d8ff0' });
       K.painting(-9.5, 2.25, -16.85, { w: 1.2, h: 0.7, art: 'boat', label: false }); K.painting(-3.5, 2.25, -16.85, { w: 1.2, h: 0.7, art: 'shops', label: false });
-      K.board(-10.5, 2.55, -5.2, { ry: Math.PI, w: 2.6, h: 0.55, text: '儿童病房', bg: '#4d8ff0', fg: '#ffffff' });
+      K.board(-10.5, 2.55, -5.2, { ry: Math.PI, w: 2.6, h: 0.55, text: LL('儿童病房', "Children's Ward"), bg: '#4d8ff0', fg: '#ffffff' });
       // resuscitation room: a bed ready for the next ambulance, monitor, oxygen and the red cart
       K.bed(5, -14.2, { kind: 'hospital', color: '#f2b632' });
       const vm = K.at(6.2, -15.7); K.P(vm, cyl(0.03, 0.03, 1.4, 6), '#9aa3ad', 0, 0.7, 0); K.screen(vm, 'vitals', 0.5, 0.34, 0, 1.5, 0.06); K.round(6.2, -15.7, 0.25);
       D.cart(8.4, -15.9, { color: '#d9473c', top: g => { K.P(g, box(0.4, 0.22, 0.3), '#f2b632', 0, 1.15, 0); } });
-      K.board(4.2, 1.5, -16.85, { w: 2.4, h: 0.45, text: '氧气 · 吸引', bg: '#2a9d8f', fg: '#ffffff' });
+      K.board(4.2, 1.5, -16.85, { w: 2.4, h: 0.45, text: LL('氧气 · 吸引', 'Oxygen · Suction'), bg: '#2a9d8f', fg: '#ffffff' });
       const wc = K.at(8.6, -7.0); K.P(wc, box(0.55, 0.08, 0.5), '#3b4a5f', 0, 0.5, 0); K.P(wc, box(0.55, 0.5, 0.06), '#3b4a5f', 0, 0.78, -0.25); for (const s of [-1, 1]) K.P(wc, cyl(0.3, 0.3, 0.04, 16), '#2b2f3a', s * 0.32, 0.32, 0, { rz: H }); K.round(8.6, -7.0, 0.4);
-      K.board(4.5, 2.55, -5.2, { ry: Math.PI, w: 3.0, h: 0.55, text: '急诊抢救室', bg: '#e85d75', fg: '#ffffff' });
+      K.board(4.5, 2.55, -5.2, { ry: Math.PI, w: 3.0, h: 0.55, text: LL('急诊抢救室', 'Emergency Room'), bg: '#e85d75', fg: '#ffffff' });
       // the ambulance bay: the ambulance backs up to the door with its doors open
       D.ambulance(13.4, -11.5);
       K.rug(16, -13.15, 7.6, 0.1, '#f2c14b'); K.rug(16, -9.85, 7.6, 0.1, '#f2c14b'); K.rug(19.8, -11.5, 0.1, 3.4, '#f2c14b');
       K.board(21.85, 1.5, -11.5, { ry: -H, w: 4.4, h: 2.8, draw: (x, w, h) => {
         x.fillStyle = '#c9ced6'; x.fillRect(0, 0, w, h); x.strokeStyle = '#9aa3ad'; x.lineWidth = 3;
         for (let y = h * 0.26; y < h; y += 14) { x.beginPath(); x.moveTo(0, y); x.lineTo(w, y); x.stroke(); }
-        x.fillStyle = '#e85d75'; x.fillRect(0, 0, w, h * 0.2); x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.font = `900 ${h * 0.12}px ${FONT}`; x.fillText('救护车入口', w / 2, h * 0.145);
+        x.fillStyle = '#e85d75'; x.fillRect(0, 0, w, h * 0.2); x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.font = `900 ${h * 0.12}px ${FONT}`; x.fillText(LL('救护车入口', 'Ambulance Entrance'), w / 2, h * 0.145);
       } });
-      K.board(16, 2.55, -5.2, { ry: Math.PI, w: 3.6, h: 0.55, text: '救护车停靠区', bg: '#e85d75', fg: '#ffffff' });
+      K.board(16, 2.55, -5.2, { ry: Math.PI, w: 3.6, h: 0.55, text: LL('救护车停靠区', 'Ambulance Bay'), bg: '#e85d75', fg: '#ffffff' });
       // the director's office
       K.desk(-17.5, -13.6, { w: 2.0, pc: 'chart', color: '#b48a5e', chair: false });
       K.board(-17.5, 1.8, -16.85, { w: 2.6, h: 1.4, draw: (x, w, h) => SCREEN.roster(x, w, h) });
@@ -2365,9 +2380,9 @@ export const LAYOUTS = {
     // → ⑤ trays go back to the return station → ⑥ the central dishwashing area washes and sanitises them for the next meal.
     size: [44, 32], door: 0, wall: '#f1e9d8', outer: 'open', accent: '#e9a21f',
     rooms: [
-      ['用餐区', -22, 0, 22, 16, 'terrazzo', '#e6ddca'], ['熟食档', -22, -6, 22, 0, 'tile', '#ece3cf'],
-      ['中央洗碗区', -22, -16, -7, -6, 'tile', '#dbe6e8'], ['后巷备料区', -7, -16, 7, -6, 'grid', '#ccd1cc'],
-      ['冷藏车', 10.4, -12.25, 14.8, -9.75, 'none', ''], ['卸货区', 7, -16, 22, -6, 'stone', '#bfc3c4'],
+      [LL('用餐区', 'Dining Area'), -22, 0, 22, 16, 'terrazzo', '#e6ddca'], [LL('熟食档', 'Food Stalls'), -22, -6, 22, 0, 'tile', '#ece3cf'],
+      [LL('中央洗碗区', 'Central Dishwashing'), -22, -16, -7, -6, 'tile', '#dbe6e8'], [LL('后巷备料区', 'Back Lane Prep'), -7, -16, 7, -6, 'grid', '#ccd1cc'],
+      [LL('冷藏车', 'Fridge Truck'), 10.4, -12.25, 14.8, -9.75, 'none', ''], [LL('卸货区', 'Loading Bay'), 7, -16, 22, -6, 'stone', '#bfc3c4'],
     ],
     walls: [[-22, -6, 22, -6, 0], [-7, -16, -7, -6, -11], [7, -16, 7, -6, -11]],
     props(K) {
@@ -2376,17 +2391,17 @@ export const LAYOUTS = {
       // the way in, and a poster of the whole journey
       { const g = K.at(0, 15.6); for (const s of [-1, 1]) { K.P(g, cyl(0.1, 0.1, 3.0, 10), '#7a4a2a', s * 2.05, 1.5, 0); K.round(s * 2.05, 15.6, 0.14); }
         K.P(g, box(4.5, 0.66, 0.14), '#7a4a2a', 0, 3.05, 0);
-        sign(g, '小贩中心 · 熟食天堂', 4.2, 0.54, 0, 3.05, 0.075, { bg: '#e9a21f', fg: '#ffffff' });
-        sign(g, '小贩中心 · 熟食天堂', 4.2, 0.54, 0, 3.05, -0.075, { ry: Math.PI, bg: '#e9a21f', fg: '#ffffff' }); }
+        sign(g, LL('小贩中心 · 熟食天堂', 'Hawker Centre · Food Paradise'), 4.2, 0.54, 0, 3.05, 0.075, { bg: '#e9a21f', fg: '#ffffff' });
+        sign(g, LL('小贩中心 · 熟食天堂', 'Hawker Centre · Food Paradise'), 4.2, 0.54, 0, 3.05, -0.075, { ry: Math.PI, bg: '#e9a21f', fg: '#ffffff' }); }
       D.poster(2.6, 12.4, 0, 2.6, 1.3, (x, w, h) => {
         x.fillStyle = '#fff8ec'; x.fillRect(0, 0, w, h); x.textAlign = 'center';
-        x.fillStyle = '#c0392b'; x.font = `900 ${h * 0.14}px ${FONT}`; x.fillText('一盘美食的旅程', w / 2, h * 0.19);
-        const steps = ['送货', '备料', '烹煮', '用餐', '还托盘', '洗碗'], cols = ['#2f8fd8', '#5aac5f', '#e9a21f', '#e8694f', '#2f8f4e', '#9b6fe0'], cw = w / 6;
+        x.fillStyle = '#c0392b'; x.font = `900 ${h * 0.14}px ${FONT}`; x.fillText(LL('一盘美食的旅程', "A Plate's Journey"), w / 2, h * 0.19, w * 0.94);
+        const steps = [LL('送货', 'Deliver'), LL('备料', 'Prep'), LL('烹煮', 'Cook'), LL('用餐', 'Eat'), LL('还托盘', 'Return Tray'), LL('洗碗', 'Wash Up')], cols = ['#2f8fd8', '#5aac5f', '#e9a21f', '#e8694f', '#2f8f4e', '#9b6fe0'], cw = w / 6;
         steps.forEach((s, i) => {
           const cx = cw * (i + 0.5), cy = h * 0.47;
           x.fillStyle = cols[i]; x.beginPath(); x.arc(cx, cy, h * 0.12, 0, 7); x.fill();
           x.fillStyle = '#ffffff'; x.font = `900 ${h * 0.13}px ${FONT}`; x.fillText(String(i + 1), cx, cy + h * 0.045);
-          x.fillStyle = '#1d3c44'; x.font = `700 ${h * 0.1}px ${FONT}`; x.fillText(s, cx, h * 0.73);
+          x.fillStyle = '#1d3c44'; x.font = `700 ${h * 0.1}px ${FONT}`; x.fillText(s, cx, h * 0.73, cw * 0.94);
           if (i < 5) { x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(cx + cw * 0.38, cy - h * 0.045); x.lineTo(cx + cw * 0.38 + h * 0.06, cy); x.lineTo(cx + cw * 0.38, cy + h * 0.045); x.fill(); }
         });
         // and round again: clean plates go back to the stalls
@@ -2399,16 +2414,16 @@ export const LAYOUTS = {
 
       // ③ the stalls, side by side along the back wall; the gap in the middle leads to the back lane
       const ink = '#3b2a1f';
-      D.stall(-18.45, '饮料 · 咖啡乌', '#7a4a2a', {
-        menu: (x, w, h) => { x.fillStyle = '#2b2f3a'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.font = `700 ${h * 0.2}px ${FONT}`; ['Kopi 咖啡乌', 'Kopi-O 黑咖啡', 'Teh 奶茶', 'Teh Tarik 拉茶'].forEach((s, i) => x.fillText(s, 8 + (i % 2) * w / 2, h * (0.38 + Math.floor(i / 2) * 0.4))); },
+      D.stall(-18.45, LL('饮料 · 咖啡乌', 'Drinks · Kopi'), '#7a4a2a', {
+        menu: (x, w, h) => { x.fillStyle = '#2b2f3a'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.font = `700 ${h * 0.2}px ${FONT}`; [LL('Kopi 咖啡乌', 'Kopi · milk coffee'), LL('Kopi-O 黑咖啡', 'Kopi-O · black'), LL('Teh 奶茶', 'Teh · milk tea'), LL('Teh Tarik 拉茶', 'Teh Tarik')].forEach((s, i) => x.fillText(s, 8 + (i % 2) * w / 2, h * (0.38 + Math.floor(i / 2) * 0.4), w / 2 - 14)); },
         inner: (g, d) => {
           for (const s of [-1, 1]) { K.P(g, cyl(0.3, 0.3, 0.7, 16), '#c9d0d6', s * 1.5, 1.3, -1.95); K.P(g, cyl(0.04, 0.04, 0.2, 6), '#9aa3ad', s * 1.5 + 0.3, 1.1, -1.95, { rz: H }); }
           K.P(g, cyl(0.12, 0.08, 0.5, 10), '#efe3c8', 0, 1.35, -1.95); // the coffee sock
           for (let i = 0; i < 6; i++) D.dish(g, 'kopi', -2.6 + i * 0.4, d / 2 - 0.45, 1.11);
         },
       });
-      D.stall(-11.85, '兔安娣 · 海南鸡饭', '#e9a21f', {
-        menu: D.menu('#fff4d6', '#7a4a2a', ['白鸡饭 · 烧鸡饭', '3.50 新元起']),
+      D.stall(-11.85, LL('兔安娣 · 海南鸡饭', 'Auntie Rabbit · Chicken Rice'), '#e9a21f', {
+        menu: D.menu('#fff4d6', '#7a4a2a', [LL('白鸡饭 · 烧鸡饭', 'Steamed · Roast Chicken Rice'), LL('3.50 新元起', 'From S$3.50')]),
         inner: (g, d) => {
           // poached chickens hanging behind the glass, the rice pot and the chopping block
           K.P(g, box(2.2, 0.04, 0.04), '#9aa3ad', -1.6, 2.0, d / 2 - 0.65);
@@ -2420,8 +2435,8 @@ export const LAYOUTS = {
           for (let i = 0; i < 4; i++) D.dish(g, 'rice', 0.0 + i * 0.4, d / 2 - 0.45, 1.11);
         },
       });
-      D.stall(-5.25, '炒粿条', '#c0392b', {
-        cw: 2.5, cx: -1.85, menu: D.menu('#fff1ea', '#c0392b', ['炒粿条 · 炒面', '大火快炒 · 现点现炒']),
+      D.stall(-5.25, LL('炒粿条', 'Char Kway Teow'), '#c0392b', {
+        cw: 2.5, cx: -1.85, menu: D.menu('#fff1ea', '#c0392b', [LL('炒粿条 · 炒面', 'Char Kway Teow · Fried Noodles'), LL('大火快炒 · 现点现炒', 'Hot wok · cooked to order')]),
         inner: (g, d) => {
           // the wok burner right at the front, so everyone can watch; a hood above it to take the smoke away
           K.stove(-5.25 + 0.4, -1.5, { w: 1.6 });
@@ -2431,16 +2446,16 @@ export const LAYOUTS = {
           for (let i = 0; i < 3; i++) D.dish(g, 'kway', -2.6 + i * 0.4, d / 2 - 0.45, 1.11);
         },
       });
-      D.stall(5.25, '叻沙 · 椰浆饭', '#d9473c', {
-        menu: D.menu('#fff1ea', '#d9473c', ['加东叻沙 · 椰浆饭', '汤底每天现熬']),
+      D.stall(5.25, LL('叻沙 · 椰浆饭', 'Laksa · Nasi Lemak'), '#d9473c', {
+        menu: D.menu('#fff1ea', '#d9473c', [LL('加东叻沙 · 椰浆饭', 'Katong Laksa · Nasi Lemak'), LL('汤底每天现熬', 'Soup made fresh every day')]),
         inner: (g, d) => {
           for (const sx of [-1.4, 0.0]) { K.P(g, cyl(0.42, 0.42, 0.55, 16), '#9aa3ad', sx, 1.22, -1.95); K.P(g, cyl(0.4, 0.4, 0.02, 16), '#e8823a', sx, 1.5, -1.95); }
           K.P(g, cyl(0.02, 0.02, 0.6, 6), '#b9c0c8', -1.3, 1.65, -1.9, { rz: 0.4 });
           for (let i = 0; i < 4; i++) D.dish(g, 'laksa', -2.6 + i * 0.45, d / 2 - 0.45, 1.11);
         },
       });
-      D.stall(11.85, '沙爹 · 烤肉串', '#b5651d', {
-        menu: D.menu('#fff4e0', '#8a4a1a', ['鸡肉 · 牛肉沙爹', '10 串起 · 配花生酱']),
+      D.stall(11.85, LL('沙爹 · 烤肉串', 'Satay · Grilled Skewers'), '#b5651d', {
+        menu: D.menu('#fff4e0', '#8a4a1a', [LL('鸡肉 · 牛肉沙爹', 'Chicken · Beef Satay'), LL('10 串起 · 配花生酱', 'From 10 sticks · peanut sauce')]),
         front: (g, d) => {
           // a long charcoal grill as the counter: skewers over glowing coals
           const z = d / 2 - 0.45;
@@ -2452,8 +2467,8 @@ export const LAYOUTS = {
         },
         inner: (g) => { K.P(g, box(1.6, 0.08, 0.45), '#d8b67e', -1.0, 0.99, -1.95); for (let i = 0; i < 12; i++) K.P(g, box(0.02, 0.02, 0.4), '#a0522d', -1.7 + i * 0.12, 1.05, -1.95); },
       });
-      D.stall(18.45, '红豆冰 · 煎蕊', '#e85d9a', {
-        menu: D.menu('#fff0f6', '#c2185b', ['红豆冰 · 煎蕊', '冰用干净的饮用水做']),
+      D.stall(18.45, LL('红豆冰 · 煎蕊', 'Ice Kachang · Chendol'), '#e85d9a', {
+        menu: D.menu('#fff0f6', '#c2185b', [LL('红豆冰 · 煎蕊', 'Ice Kachang · Chendol'), LL('冰用干净的饮用水做', 'Ice made with clean drinking water')]),
         inner: (g, d) => {
           // the ice shaver, syrup bottles and bowls of shaved ice
           const z = d / 2 - 0.45;
@@ -2464,7 +2479,7 @@ export const LAYOUTS = {
         },
       });
       // the fascia over the walkway between the stalls
-      K.board(0, 2.85, -1.1, { w: 3.9, h: 0.5, text: '③ 烹煮 · 出餐', bg: '#e9a21f', fg: '#ffffff' });
+      K.board(0, 2.85, -1.1, { w: 3.9, h: 0.5, text: LL('③ 烹煮 · 出餐', '③ Cook · Serve'), bg: '#e9a21f', fg: '#ffffff' });
 
       // ④ the dining hall: round tables with stools, people eating, a queue at the chicken-rice stall
       const looks = {
@@ -2491,22 +2506,22 @@ export const LAYOUTS = {
       }
       D.stander(-12.3, -0.25, Math.PI, { skin: 3, hair: 'short', hairColor: 0, outfit: '#ffffff', pants: 0, jacket: '#5d6d8a', pack: false });
       D.stander(-12.1, 0.75, Math.PI, { skin: 0, hair: 'long', hairColor: 2, outfit: '#5aac5f', pants: 4, pack: false }, { turn: 0.3 });
-      D.poleSign(-8.25, 11.0, '④ 用餐 · 占座', '#e8694f');
+      D.poleSign(-8.25, 11.0, LL('④ 用餐 · 占座', '④ Eat · Chope a Seat'), '#e8694f');
       // ⑤ return the tray, wash your hands
       D.trayReturn(-21.3, 8.8, H);
       K.bin(-21.3, 11.1); K.bin(-21.3, 6.5, '#4d8ff0');
       K.sink(21.4, 8.8, { ry: -H, w: 1.0, mirror: false });
-      K.board(21.6, 1.55, 8.8, { ry: -H, w: 1.0, h: 0.3, text: '饭前洗手', bg: '#2a9d8f', fg: '#ffffff' });
+      K.board(21.6, 1.55, 8.8, { ry: -H, w: 1.0, h: 0.3, text: LL('饭前洗手', 'Wash Hands First'), bg: '#2a9d8f', fg: '#ffffff' });
 
       // ⑥ central dishwashing: a halal line and another line, each wash → rinse → sanitise, then racks to dry
-      D.sinks(-18.9, -15.4, '清真餐具', '#2f8f4e');
-      D.sinks(-13.2, -15.4, '非清真餐具', '#3a6ea5');
+      D.sinks(-18.9, -15.4, LL('清真餐具', 'Halal Dishes'), '#2f8f4e');
+      D.sinks(-13.2, -15.4, LL('非清真餐具', 'Non-halal Dishes'), '#3a6ea5');
       D.stander(-18.9, -14.55, Math.PI, { skin: 2, hair: 'short', hairColor: 0, outfit: '#3cae6e', pants: 1, apron: '#2f7d4f', pack: false }, { arms: -0.75, nod: 0.25 });
       D.dryRack(-21.45, -11.6, H); D.dryRack(-21.45, -9.0, H);
       D.trolley(-8.7, -8.4);
       K.rug(-16.05, -14.85, 10.0, 0.14, '#6b7079'); K.rug(-14.0, -11.6, 0.6, 0.6, '#5d646e');
       K.bin(-8.1, -15.3); K.bin(-8.7, -15.3, '#4d8ff0');
-      step(-14.5, -6.16, '⑥ 洗碗 · 消毒', Math.PI, '#9b6fe0');
+      step(-14.5, -6.16, LL('⑥ 洗碗 · 消毒', '⑥ Wash Up · Sanitise'), Math.PI, '#9b6fe0');
 
       // ② the back lane: washing and cutting, cold storage, and the prep list for tomorrow
       K.table(-4.0, -13.6, { w: 3.2, d: 1.0, h: 0.9, color: '#c9ced6', leg: '#9aa3ad', items: (g, h) => {
@@ -2514,9 +2529,9 @@ export const LAYOUTS = {
         K.P(g, box(0.2, 0.05, 0.12), '#f2b3a0', -1.1, h + 0.08, 0); K.P(g, cyl(0.05, 0.05, 0.3, 8), '#7aa35a', 0.37, h + 0.11, 0, { rz: H });
       } });
       K.board(-6.84, 1.75, -13.6, { ry: H, w: 1.6, h: 1.0, draw: (x, w, h) => {
-        x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = ink; x.font = `900 ${h * 0.14}px ${FONT}`; x.fillText('砧板分颜色', w * 0.06, h * 0.17);
-        [['#e8694f', '红 · 生肉'], ['#4d8ff0', '蓝 · 海鲜'], ['#5aac5f', '绿 · 蔬果'], ['#f2c14b', '黄 · 熟食']].forEach(([c, s], i) => {
-          const y = h * (0.28 + i * 0.18); x.fillStyle = c; x.fillRect(w * 0.06, y, w * 0.16, h * 0.13); x.fillStyle = ink; x.font = `700 ${h * 0.11}px ${FONT}`; x.fillText(s, w * 0.28, y + h * 0.105);
+        x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.fillStyle = ink; x.font = `900 ${h * 0.14}px ${FONT}`; x.fillText(LL('砧板分颜色', 'Board Colours'), w * 0.06, h * 0.17, w * 0.9);
+        [['#e8694f', LL('红 · 生肉', 'Red · Raw meat')], ['#4d8ff0', LL('蓝 · 海鲜', 'Blue · Seafood')], ['#5aac5f', LL('绿 · 蔬果', 'Green · Veggies')], ['#f2c14b', LL('黄 · 熟食', 'Yellow · Cooked')]].forEach(([c, s], i) => {
+          const y = h * (0.28 + i * 0.18); x.fillStyle = c; x.fillRect(w * 0.06, y, w * 0.16, h * 0.13); x.fillStyle = ink; x.font = `700 ${h * 0.11}px ${FONT}`; x.fillText(s, w * 0.28, y + h * 0.105, w * 0.7);
         });
       } });
       K.table(2.4, -13.6, { w: 2.4, d: 1.0, h: 0.9, color: '#e9eef0', leg: '#9aa3ad', items: (g, h) => {
@@ -2530,18 +2545,18 @@ export const LAYOUTS = {
       K.fridge(6.25, -15.15, { ry: -H }); K.fridge(6.25, -14.2, { ry: -H, color: '#d6e4ea' });
       K.desk(4.6, -6.75, { w: 1.6, d: 0.7, pc: false, chair: false, color: '#c9a66b', items: g => { K.P(g, box(0.5, 0.05, 0.35), '#3f6fb5', -0.3, 0.82, 0); K.P(g, box(0.3, 0.01, 0.4), '#fbfaf3', 0.3, 0.8, 0.05); } });
       K.board(4.6, 1.85, -6.16, { ry: Math.PI, w: 1.7, h: 1.0, draw: (x, w, h) => {
-        x.fillStyle = '#fffdf3'; x.fillRect(0, 0, w, h); x.fillStyle = ink; x.font = `900 ${h * 0.14}px ${FONT}`; x.fillText('明天的备料单', w * 0.06, h * 0.18);
-        x.font = `700 ${h * 0.11}px ${FONT}`; ['鸡饭 20 份 × 黄瓜 3 片 = 60 片', '叻沙 15 份 × 鱼饼 4 片 = 60 片', '米 6 公斤 · 鸡 8 只'].forEach((s, i) => x.fillText(s, w * 0.06, h * (0.4 + i * 0.2)));
+        x.fillStyle = '#fffdf3'; x.fillRect(0, 0, w, h); x.fillStyle = ink; x.font = `900 ${h * 0.14}px ${FONT}`; x.fillText(LL('明天的备料单', "Tomorrow's Prep"), w * 0.06, h * 0.18, w * 0.9);
+        x.font = `700 ${h * 0.11}px ${FONT}`; [LL('鸡饭 20 份 × 黄瓜 3 片 = 60 片', 'Chicken rice 20 × 3 cucumber = 60'), LL('叻沙 15 份 × 鱼饼 4 片 = 60 片', 'Laksa 15 × 4 fish cake = 60'), LL('米 6 公斤 · 鸡 8 只', 'Rice 6 kg · 8 chickens')].forEach((s, i) => { fitText(x, s, w * 0.9, h * 0.11, 700); x.fillText(s, w * 0.06, h * (0.4 + i * 0.2)); });
       } });
       K.rug(0, -15.7, 8.0, 0.14, '#6b7079');
-      step(-3.6, -6.16, '② 备料 · 清洗切配', Math.PI, '#5aac5f');
+      step(-3.6, -6.16, LL('② 备料 · 清洗切配', '② Prep · Wash & Cut'), Math.PI, '#5aac5f');
 
       // ① the loading bay: the cold truck backs up to the door with its rear doors open
       D.coldTruck(10.4, -11);
       D.dolly(9.4, -14.7);
-      K.crate(19.4, -14.9, { label: '新鲜蔬菜', color: '#c9a66b' }); K.crate(20.6, -14.9, { label: '大米', color: '#d8c59a' }); K.crate(20.0, -13.8, { w: 0.8, h: 0.6, d: 0.6, label: '鸡蛋', color: '#e9d8b8' });
+      K.crate(19.4, -14.9, { label: LL('新鲜蔬菜', 'Fresh Veg'), color: '#c9a66b' }); K.crate(20.6, -14.9, { label: LL('大米', 'Rice'), color: '#d8c59a' }); K.crate(20.0, -13.8, { w: 0.8, h: 0.6, d: 0.6, label: LL('鸡蛋', 'Eggs'), color: '#e9d8b8' });
       K.rug(13.6, -12.85, 10.0, 0.1, '#f2c14b'); K.rug(13.6, -9.15, 10.0, 0.1, '#f2c14b'); K.rug(18.6, -11, 0.1, 3.8, '#f2c14b');
-      step(14.5, -6.16, '① 送货 · 卸货', Math.PI, '#2f8fd8');
+      step(14.5, -6.16, LL('① 送货 · 卸货', '① Delivery · Unload'), Math.PI, '#2f8fd8');
     },
     // the cold truck's ramp climbs to its floor, 0.8 m up
     lift: (x, z) => (Math.abs(z + 11) < 0.78 && x > 8.8 && x < 10.4 ? 0.8 * (x - 8.8) / 1.6
@@ -2563,10 +2578,10 @@ export const LAYOUTS = {
     // → ⑥ the data centre releases it → ⑦ users' feedback in the hall starts the next round. Security keeps watch all along.
     size: [44, 34], door: 0, wall: '#eef1f6', outer: 'glass', accent: '#4d8ff0',
     rooms: [
-      ['会议室', -22, 7, -11, 17, 'wood', '#c8a77e'], ['展示大厅', -11, 7, 11, 17, 'stone', '#e6e9ee'], ['网络安全中心', 11, 7, 22, 17, 'grid', '#c3cad6'],
-      ['设计工作室', -22, -4, -11, 7, 'wood', '#e3d3bd'], ['开放办公区', -11, -4, 11, 7, 'carpet', '#ccd4df'], ['数据中心', 11, -4, 22, 7, 'grid', '#b5bec8'],
-      ['茶水间', -22, -17, -11, -4, 'tile', '#e8e1d4'], ['代码评审室', -11, -17, -1, -4, 'carpet', '#e0d4c4'], ['测试实验室', -1, -17, 9, -4, 'grid', '#dce3e9'],
-      ['无人驾驶接驳车', 11.2, -12.75, 15.8, -10.55, 'none', ''], ['自动驾驶测试场', 9, -17, 22, -4, 'stone', '#c9cdd1'],
+      [LL('会议室', 'Meeting Room'), -22, 7, -11, 17, 'wood', '#c8a77e'], [LL('展示大厅', 'Showcase Hall'), -11, 7, 11, 17, 'stone', '#e6e9ee'], [LL('网络安全中心', 'Cyber Security Centre'), 11, 7, 22, 17, 'grid', '#c3cad6'],
+      [LL('设计工作室', 'Design Studio'), -22, -4, -11, 7, 'wood', '#e3d3bd'], [LL('开放办公区', 'Open Office'), -11, -4, 11, 7, 'carpet', '#ccd4df'], [LL('数据中心', 'Data Centre'), 11, -4, 22, 7, 'grid', '#b5bec8'],
+      [LL('茶水间', 'Pantry'), -22, -17, -11, -4, 'tile', '#e8e1d4'], [LL('代码评审室', 'Code Review Room'), -11, -17, -1, -4, 'carpet', '#e0d4c4'], [LL('测试实验室', 'Test Lab'), -1, -17, 9, -4, 'grid', '#dce3e9'],
+      [LL('无人驾驶接驳车', 'Self-driving Shuttle'), 11.2, -12.75, 15.8, -10.55, 'none', ''], [LL('自动驾驶测试场', 'Self-driving Test Track'), 9, -17, 22, -4, 'stone', '#c9cdd1'],
     ],
     walls: [
       [-22, 7, 22, 7, -16.5, 0, 16.5], [-11, 7, -11, 17, 12], [11, 7, 11, 17, 12],
@@ -2595,20 +2610,20 @@ export const LAYOUTS = {
       { const bot = K.at(-2.9, 12.6); K.P(bot, cyl(0.35, 0.42, 0.9, 16), '#e9eef0', 0, 0.45, 0); K.P(bot, sph(0.32, 16, 12), '#e9eef0', 0, 1.15, 0); K.P(bot, box(0.4, 0.14, 0.05), glowMat('#4d8ff0', 0.9), 0, 1.18, 0.3); K.P(bot, box(0.3, 0.2, 0.03), screenMat('route', 0.6), 0, 0.62, 0.36); K.round(-2.9, 12.6, 0.45); }
       T.poster(4.4, 14.6, 0, 3.0, 1.4, (x, w, h) => {
         x.fillStyle = '#f4f8ff'; x.fillRect(0, 0, w, h);
-        tx(x, '一个 App 的诞生', w / 2, h * 0.17, h * 0.13, '#1d3c66', 900, 'center');
-        const steps = ['需求', '设计', '编程', '评审', '测试', '上线', '反馈'], cols = ['#f2b632', '#e85d9a', '#4d8ff0', '#9b6fe0', '#e8694f', '#2a9d8f', '#5aac5f'], cw = w / 7;
+        tx(x, LL('一个 App 的诞生', 'How an App Is Born'), w / 2, h * 0.17, h * 0.13, '#1d3c66', 900, 'center');
+        const steps = [LL('需求', 'Needs'), LL('设计', 'Design'), LL('编程', 'Code'), LL('评审', 'Review'), LL('测试', 'Test'), LL('上线', 'Launch'), LL('反馈', 'Feedback')], cols = ['#f2b632', '#e85d9a', '#4d8ff0', '#9b6fe0', '#e8694f', '#2a9d8f', '#5aac5f'], cw = w / 7;
         steps.forEach((s, i) => {
           const cx = cw * (i + 0.5), cy = h * 0.45;
           x.fillStyle = cols[i]; x.beginPath(); x.arc(cx, cy, h * 0.1, 0, 7); x.fill();
           tx(x, String(i + 1), cx, cy + h * 0.04, h * 0.11, '#ffffff', 900, 'center');
-          tx(x, s, cx, h * 0.69, h * 0.09, '#1d3c44', 700, 'center');
+          tx(x, s, cx, h * 0.69, h * 0.09, '#1d3c44', 700, 'center', cw * 0.94);
           if (i < 6) { x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(cx + cw * 0.36, cy - h * 0.035); x.lineTo(cx + cw * 0.36 + h * 0.05, cy); x.lineTo(cx + cw * 0.36, cy + h * 0.035); x.fill(); }
         });
         // and round again: feedback becomes the next wish list
         x.strokeStyle = '#9aa3ad'; x.lineWidth = 4; x.setLineDash([10, 8]);
         x.beginPath(); x.moveTo(cw * 6.5, h * 0.76); x.lineTo(cw * 6.5, h * 0.88); x.lineTo(cw * 0.5, h * 0.88); x.lineTo(cw * 0.5, h * 0.8); x.stroke(); x.setLineDash([]);
         x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(cw * 0.5 - h * 0.035, h * 0.82); x.lineTo(cw * 0.5, h * 0.76); x.lineTo(cw * 0.5 + h * 0.035, h * 0.82); x.fill();
-        tx(x, '一遍又一遍，越做越好', w / 2, h * 0.97, h * 0.07, '#5d6d7e', 700, 'center');
+        tx(x, LL('一遍又一遍，越做越好', 'Again and again, better each time'), w / 2, h * 0.97, h * 0.07, '#5d6d7e', 700, 'center');
       });
       K.table(6.4, 10.6, { w: 4.4, d: 2.4, h: 0.8, color: '#2b3a4f', leg: '#2b2f3a', items: (g, h) => {
         const r = seeded(17);
@@ -2620,18 +2635,18 @@ export const LAYOUTS = {
       } });
       K.board(-6.0, 1.6, 7.16, { w: 4.2, h: 1.7, draw: (x, w, h) => {
         x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
-        tx(x, '新 App 的评分', w * 0.04, h * 0.17, h * 0.1, '#1d3c44', 900);
+        tx(x, LL('新 App 的评分', 'New App Rating'), w * 0.04, h * 0.17, h * 0.1, '#1d3c44', 900);
         tx(x, '4.8', w * 0.04, h * 0.42, h * 0.22, '#e9a21f', 900);
         x.fillStyle = '#f2b632'; for (let i = 0; i < 5; i++) tx(x, '★', w * 0.2 + i * h * 0.1, h * 0.4, h * 0.1, '#f2b632', 900);
-        [['字变大了，我看得清楚！', '—— 退休安娣', '#fff4d6'], ['到站提醒太方便了', '—— 中学生', '#e3f2ff'], ['希望有夜间模式', '—— 上班族', '#ffe8ee']].forEach(([s, who, c], i) => {
+        [[LL('字变大了，我看得清楚！', 'Big text, easy to read!'), LL('—— 退休安娣', '— retired auntie'), '#fff4d6'], [LL('到站提醒太方便了', 'Stop alerts are so handy!'), LL('—— 中学生', '— student'), '#e3f2ff'], [LL('希望有夜间模式', 'Night mode, please!'), LL('—— 上班族', '— office worker'), '#ffe8ee']].forEach(([s, who, c], i) => {
           const px = w * 0.04 + i * w * 0.32, py = h * 0.52; x.fillStyle = c; x.fillRect(px, py, w * 0.3, h * 0.3);
-          tx(x, s, px + w * 0.015, py + h * 0.12, h * 0.065, '#2b2f3a', 700); tx(x, who, px + w * 0.015, py + h * 0.23, h * 0.055, '#5d6d7e', 700);
+          tx(x, s, px + w * 0.015, py + h * 0.12, h * 0.065, '#2b2f3a', 700, 'left', w * 0.29); tx(x, who, px + w * 0.015, py + h * 0.23, h * 0.055, '#5d6d7e', 700, 'left', w * 0.29);
         });
-        tx(x, '新的心愿 → 回到 ① 需求讨论', w * 0.96, h * 0.94, h * 0.065, '#4d8ff0', 900, 'right');
+        tx(x, LL('新的心愿 → 回到 ① 需求讨论', 'New wishes → back to ① Needs'), w * 0.96, h * 0.94, h * 0.065, '#4d8ff0', 900, 'right');
       } });
-      step(-6.0, 7.16, '⑦ 用户反馈', '#5aac5f');
+      step(-6.0, 7.16, LL('⑦ 用户反馈', '⑦ User Feedback'), '#5aac5f');
       K.board(6.0, 1.7, 7.16, { w: 4.6, h: 1.9, glow: 0.35, draw: (x, w, h) => SCREEN.city(x, w, h) });
-      K.board(6.0, 2.9, 7.16, { w: 3.6, h: 0.45, text: '新加坡科技研究局', bg: '#4d8ff0', fg: '#ffffff' });
+      K.board(6.0, 2.9, 7.16, { w: 3.6, h: 0.45, text: LL('新加坡科技研究局', 'A*STAR'), bg: '#4d8ff0', fg: '#ffffff' });
       { const s = K.sofa(8.6, 16.2, { ry: Math.PI, color: '#4d8ff0' }); seatPerson(s, 0.5, 0, { skin: 2, hair: 'short', hairColor: '#d9d4cc', outfit: '#8a6a4a', pants: 0, extra: 'glasses' }, { nod: 0.1, turn: -0.3 }, 0.53, -0.25); }
       K.table(8.6, 14.9, { r: 0.45, h: 0.45, color: '#fbfaf6' });
       K.plant(-10.2, 16.2); K.plant(10.3, 7.9); K.plant(-10.2, 7.9);
@@ -2644,20 +2659,20 @@ export const LAYOUTS = {
       }
       K.board(-21.84, 1.65, 13.2, { ry: H, w: 4.4, h: 2.0, draw: (x, w, h) => {
         x.fillStyle = '#fbfbf7'; x.fillRect(0, 0, w, h);
-        tx(x, '第 3 次迭代 · 两个星期', w / 2, h * 0.11, h * 0.08, '#1d3c44', 900, 'center');
-        const cols = [['待办', ['夜间模式', '语音搜索', '多种语言']], ['进行中', ['到站提醒', '放大字体']], ['完成', ['登录页面', '巴士地图']]];
+        tx(x, LL('第 3 次迭代 · 两个星期', 'Sprint 3 · Two Weeks'), w / 2, h * 0.11, h * 0.08, '#1d3c44', 900, 'center');
+        const cols = [[LL('待办', 'To Do'), [LL('夜间模式', 'Night mode'), LL('语音搜索', 'Voice search'), LL('多种语言', 'Languages')]], [LL('进行中', 'Doing'), [LL('到站提醒', 'Stop alert'), LL('放大字体', 'Bigger text')]], [LL('完成', 'Done'), [LL('登录页面', 'Login page'), LL('巴士地图', 'Bus map')]]];
         cols.forEach(([t, cards], i) => {
-          const cx = w * (i + 0.5) / 3; tx(x, t, cx, h * 0.24, h * 0.075, '#4d8ff0', 900, 'center');
+          const cx = w * (i + 0.5) / 3; tx(x, t, cx, h * 0.24, h * 0.075, '#4d8ff0', 900, 'center', w * 0.31);
           if (i) { x.fillStyle = '#c9ced6'; x.fillRect(w * i / 3, h * 0.17, 3, h * 0.78); }
           cards.forEach((s, k) => T.note(x, cx - w * 0.13, h * (0.31 + k * 0.21), w * 0.26, h * 0.16, ['#ffe27a', '#9fd8ff', '#ffb3c4', '#b6f0a8'][(i + k) % 4], s, h * 0.06));
         });
       } });
       K.board(-20.0, 1.6, 7.16, { w: 3.0, h: 1.3, draw: (x, w, h) => {
         x.fillStyle = '#d9b98a'; x.fillRect(0, 0, w, h);
-        tx(x, '用户的心愿单', w / 2, h * 0.16, h * 0.11, '#5a3b1a', 900, 'center');
-        [['字再大一点', '#ffe27a'], ['快到站时提醒我', '#9fd8ff'], ['要有夜间模式', '#ffb3c4'], ['能用说话来搜索', '#b6f0a8']].forEach(([s, c], i) => T.note(x, w * (0.05 + (i % 2) * 0.48), h * (0.26 + Math.floor(i / 2) * 0.36), w * 0.42, h * 0.28, c, s, h * 0.085));
+        tx(x, LL('用户的心愿单', "Users' Wish List"), w / 2, h * 0.16, h * 0.11, '#5a3b1a', 900, 'center');
+        [[LL('字再大一点', 'Bigger text'), '#ffe27a'], [LL('快到站时提醒我', 'Tell me when my stop is near'), '#9fd8ff'], [LL('要有夜间模式', 'Add night mode'), '#ffb3c4'], [LL('能用说话来搜索', 'Search by voice'), '#b6f0a8']].forEach(([s, c], i) => T.note(x, w * (0.05 + (i % 2) * 0.48), h * (0.26 + Math.floor(i / 2) * 0.36), w * 0.42, h * 0.28, c, s, h * 0.085));
       } });
-      step(-20.0, 7.16, '① 需求讨论', '#f2b632', 0, 2.75);
+      step(-20.0, 7.16, LL('① 需求讨论', '① What Users Need'), '#f2b632', 0, 2.75);
       K.plant(-21.4, 16.3); K.plant(-11.7, 16.3);
 
       // ② the design studio: a designer at work, paper prototypes, the user's journey, mock-ups on the wall, a corner for trying them out
@@ -2669,28 +2684,28 @@ export const LAYOUTS = {
       } });
       K.board(-20.05, 1.6, -3.84, { w: 3.3, h: 1.3, draw: (x, w, h) => {
         x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
-        tx(x, '用户旅程：心情怎么样？', w * 0.04, h * 0.15, h * 0.1, '#1d3c44', 900);
-        const pts = [[0.12, 0.42, 1, '打开 App'], [0.37, 0.58, 0, '找巴士站'], [0.62, 0.78, -1, '字太小了'], [0.87, 0.36, 1, '到站提醒']];
+        tx(x, LL('用户旅程：心情怎么样？', 'User Journey: How Do They Feel?'), w * 0.04, h * 0.15, h * 0.1, '#1d3c44', 900);
+        const pts = [[0.12, 0.42, 1, LL('打开 App', 'Open app')], [0.37, 0.58, 0, LL('找巴士站', 'Find stop')], [0.62, 0.78, -1, LL('字太小了', 'Text too small')], [0.87, 0.36, 1, LL('到站提醒', 'Stop alert')]];
         x.strokeStyle = '#9b6fe0'; x.lineWidth = 4; x.beginPath(); pts.forEach(([px, py], i) => (i ? x.lineTo(px * w, py * h) : x.moveTo(px * w, py * h))); x.stroke();
         for (const [px, py, m, s] of pts) {
           x.fillStyle = m > 0 ? '#5fd38d' : m < 0 ? '#ff7a6b' : '#ffd27a'; x.beginPath(); x.arc(px * w, py * h, h * 0.07, 0, 7); x.fill();
           x.strokeStyle = '#2b2f3a'; x.lineWidth = 2.5; x.beginPath(); if (m) x.arc(px * w, py * h + (m > 0 ? -h * 0.01 : h * 0.045), h * 0.035, m > 0 ? 0.3 : 3.5, m > 0 ? 2.8 : 5.9); else { x.moveTo(px * w - h * 0.03, py * h + h * 0.025); x.lineTo(px * w + h * 0.03, py * h + h * 0.025); } x.stroke();
-          tx(x, s, px * w, Math.min(h * 0.97, py * h + h * 0.17), h * 0.07, '#2b2f3a', 700, 'center');
+          tx(x, s, px * w, Math.min(h * 0.97, py * h + h * 0.17), h * 0.07, '#2b2f3a', 700, 'center', w * 0.24);
         }
       } });
       K.board(-12.95, 1.6, -3.84, { w: 3.4, h: 1.6, glow: 0.25, draw: (x, w, h) => {
         x.fillStyle = '#eef1f6'; x.fillRect(0, 0, w, h);
-        tx(x, '原型 · 第 3 版', w * 0.04, h * 0.13, h * 0.09, '#1d3c44', 900);
-        [['草图', '#ffffff', '#c9ced6'], ['加大字体', '#ffffff', '#4d8ff0'], ['夜间模式', '#1e2a3a', '#2bb3a3']].forEach(([s, bg, c], i) => {
+        tx(x, LL('原型 · 第 3 版', 'Prototype · Version 3'), w * 0.04, h * 0.13, h * 0.09, '#1d3c44', 900);
+        [[LL('草图', 'Sketch'), '#ffffff', '#c9ced6'], [LL('加大字体', 'Bigger text'), '#ffffff', '#4d8ff0'], [LL('夜间模式', 'Night mode'), '#1e2a3a', '#2bb3a3']].forEach(([s, bg, c], i) => {
           const px = w * (0.08 + i * 0.31), pw = w * 0.22;
           x.fillStyle = '#2b2f3a'; x.fillRect(px - 4, h * 0.19, pw + 8, h * 0.68); x.fillStyle = bg; x.fillRect(px, h * 0.21, pw, h * 0.64);
           x.fillStyle = c; x.fillRect(px, h * 0.21, pw, h * 0.08);
           x.fillStyle = i === 2 ? '#3b4a5f' : '#e9eef0'; for (let k = 0; k < 3; k++) x.fillRect(px + 8, h * (0.34 + k * 0.1), pw - 16, h * (i === 1 ? 0.075 : 0.05));
           x.fillStyle = i ? '#f2b632' : '#c9ced6'; x.fillRect(px + 8, h * 0.71, pw - 16, h * 0.09);
-          tx(x, s, px + pw / 2, h * 0.96, h * 0.07, '#2b2f3a', 700, 'center');
+          tx(x, s, px + pw / 2, h * 0.96, h * 0.07, '#2b2f3a', 700, 'center', w * 0.3);
         });
       } });
-      step(-12.95, -3.84, '② 设计 · 原型', '#e85d9a');
+      step(-12.95, -3.84, LL('② 设计 · 原型', '② Design · Prototype'), '#e85d9a');
       K.table(-12.6, 5.6, { w: 1.2, d: 0.8, h: 0.74, color: '#fbfaf6', items: (g, h) => {
         K.P(g, box(0.3, 0.2, 0.02), '#2b2f3a', 0, h + 0.13, -0.1, { rx: -0.35 }); K.P(g, box(0.26, 0.16, 0.005), screenMat('design', 0.6), 0, h + 0.135, -0.085, { rx: -0.35 });
         K.P(g, box(0.22, 0.01, 0.3), '#ffffff', 0.35, h + 0.035, 0.1); K.P(g, box(0.02, 0.01, 0.16), '#4d8ff0', 0.45, h + 0.04, 0.1);
@@ -2708,22 +2723,22 @@ export const LAYOUTS = {
       T.worker(8.2, -3.4, 0, [[-0.48, P.f, { turn: 0.35, arms: -0.95 }], [0.48, P.g, { turn: -0.3 }]], { w: 2.2, d: 0.8, two: 'code' });
       K.board(-10.84, 1.6, -2.3, { ry: H, w: 3.0, h: 1.5, draw: (x, w, h) => {
         x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
-        tx(x, '到站提醒是怎样工作的？', w * 0.04, h * 0.14, h * 0.09, '#1d3c44', 900);
-        const box3 = [['手机 App', 0.08, '#4d8ff0'], ['服务器', 0.4, '#2a9d8f'], ['巴士位置', 0.72, '#e9a21f']];
-        for (const [s, px, c] of box3) { x.strokeStyle = c; x.lineWidth = 4; x.strokeRect(px * w, h * 0.3, w * 0.22, h * 0.24); tx(x, s, px * w + w * 0.11, h * 0.46, h * 0.075, c, 900, 'center'); }
+        tx(x, LL('到站提醒是怎样工作的？', 'How Does the Stop Alert Work?'), w * 0.04, h * 0.14, h * 0.09, '#1d3c44', 900);
+        const box3 = [[LL('手机 App', 'Phone app'), 0.08, '#4d8ff0'], [LL('服务器', 'Server'), 0.4, '#2a9d8f'], [LL('巴士位置', 'Bus location'), 0.72, '#e9a21f']];
+        for (const [s, px, c] of box3) { x.strokeStyle = c; x.lineWidth = 4; x.strokeRect(px * w, h * 0.3, w * 0.22, h * 0.24); tx(x, s, px * w + w * 0.11, h * 0.46, h * 0.075, c, 900, 'center', w * 0.2); }
         x.strokeStyle = '#5d6d7e'; x.lineWidth = 3;
         for (const px of [0.31, 0.63]) { x.beginPath(); x.moveTo(px * w, h * 0.38); x.lineTo(px * w + w * 0.08, h * 0.38); x.moveTo(px * w + w * 0.08, h * 0.46); x.lineTo(px * w, h * 0.46); x.stroke(); }
-        ['1. 每 10 秒问一次：巴士在哪里？', '2. 离车站还有 2 站？', '3. 那就让手机震一下！'].forEach((s, i) => tx(x, s, w * 0.06, h * (0.7 + i * 0.11), h * 0.07, '#e8694f', 700));
+        [LL('1. 每 10 秒问一次：巴士在哪里？', '1. Every 10 seconds: where is the bus?'), LL('2. 离车站还有 2 站？', '2. Only 2 stops away?'), LL('3. 那就让手机震一下！', '3. Then buzz the phone!')].forEach((s, i) => tx(x, s, w * 0.06, h * (0.7 + i * 0.11), h * 0.07, '#e8694f', 700));
       } });
       K.desk(-8.0, -3.45, { w: 1.6, d: 0.75, two: 'code', pc: 'route', chair: false });
-      K.board(0, 2.75, -3.7, { w: 3.2, h: 0.5, text: '③ 编程', bg: '#4d8ff0', fg: '#ffffff' });
+      K.board(0, 2.75, -3.7, { w: 3.2, h: 0.5, text: LL('③ 编程', '③ Coding'), bg: '#4d8ff0', fg: '#ffffff' });
       K.plant(10.3, 6.3); K.plant(-10.3, 6.3); K.bin(10.4, -3.4, '#4d8ff0');
 
       // ④ the code review room: today's change on the big screen, two colleagues on the sofa, the author explaining
       K.board(-6.0, 1.45, -16.82, { w: 4.4, h: 1.9, glow: 0.45, draw: (x, w, h) => {
         x.fillStyle = '#1e2a3a'; x.fillRect(0, 0, w, h);
-        tx(x, '代码评审 · 第 42 号修改', w * 0.03, h * 0.11, h * 0.07, '#9fd8ff', 900);
-        const lines = [['-', '前进();  右转();'], ['-', '前进();  右转();'], ['-', '前进();  右转();'], ['-', '前进();  右转();'], ['+', '重复 4 次 {'], ['+', '    前进();  右转();'], ['+', '}']];
+        tx(x, LL('代码评审 · 第 42 号修改', 'Code Review · Change #42'), w * 0.03, h * 0.11, h * 0.07, '#9fd8ff', 900);
+        const lines = [['-', LL('前进();  右转();', 'forward();  right();')], ['-', LL('前进();  右转();', 'forward();  right();')], ['-', LL('前进();  右转();', 'forward();  right();')], ['-', LL('前进();  右转();', 'forward();  right();')], ['+', LL('重复 4 次 {', 'repeat (4) {')], ['+', LL('    前进();  右转();', '    forward();  right();')], ['+', '}']];
         lines.forEach(([k, s], i) => {
           const y = h * (0.2 + i * 0.1);
           x.fillStyle = k === '-' ? '#5a2b33' : '#1f4d33'; x.fillRect(0, y, w * 0.62, h * 0.09);
@@ -2731,10 +2746,10 @@ export const LAYOUTS = {
           tx(x, `${k}  ${s}`, w * 0.06, y + h * 0.067, h * 0.065, k === '-' ? '#ff9a8a' : '#8fe3a8', 700);
         });
         x.fillStyle = '#ffe27a'; x.fillRect(w * 0.66, h * 0.24, w * 0.31, h * 0.42);
-        tx(x, '同事的留言：', w * 0.68, h * 0.34, h * 0.06, '#7a5a1a', 900);
-        ['4 行一模一样，', '用循环包起来，', '又短又清楚！'].forEach((s, i) => tx(x, s, w * 0.68, h * (0.44 + i * 0.08), h * 0.055, '#5a3b1a', 700));
+        tx(x, LL('同事的留言：', 'A colleague says:'), w * 0.68, h * 0.34, h * 0.06, '#7a5a1a', 900);
+        [LL('4 行一模一样，', '4 lines the same?'), LL('用循环包起来，', 'Wrap them in a loop:'), LL('又短又清楚！', 'short and clear!')].forEach((s, i) => tx(x, s, w * 0.68, h * (0.44 + i * 0.08), h * 0.055, '#5a3b1a', 700));
       } });
-      step(-6.0, -16.82, '④ 代码评审', '#9b6fe0');
+      step(-6.0, -16.82, LL('④ 代码评审', '④ Code Review'), '#9b6fe0');
       { const s = K.sofa(-6.0, -12.6, { ry: Math.PI, w: 2.4, color: '#e8694f' });
         seatPerson(s, -0.55, 0, P.j, { turn: 0.15 }, 0.53, -0.25); seatPerson(s, 0.55, 0, { ...P.h, outfit: '#3cae6e' }, { nod: 0.08, tilt: 0.1 }, 0.53, -0.25); }
       T.stander(-9.0, -15.6, 0.5, { skin: 1, hair: 'bun', hairColor: 0, outfit: '#4d8ff0', pants: 0, hold: 'tablet' }, { turn: 0.5 });
@@ -2754,19 +2769,19 @@ export const LAYOUTS = {
       } });
       K.board(4.0, 1.95, -16.82, { w: 3.4, h: 0.75, draw: (x, w, h) => {
         x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
-        tx(x, '测试清单', w * 0.03, h * 0.3, h * 0.22, '#1d3c44', 900);
-        [['✔ 正常使用', '#2f8f4e'], ['✔ 断网再连上', '#2f8f4e'], ['✘ 输入超长名字：闪退！', '#e0393e']].forEach(([s, c], i) => tx(x, s, w * (0.03 + (i % 2) * 0.45), h * (0.6 + Math.floor(i / 2) * 0.3), h * 0.18, c, 700));
+        tx(x, LL('测试清单', 'Test Checklist'), w * 0.03, h * 0.3, h * 0.22, '#1d3c44', 900);
+        [[LL('✔ 正常使用', '✔ Normal use'), '#2f8f4e'], [LL('✔ 断网再连上', '✔ Offline, then back'), '#2f8f4e'], [LL('✘ 输入超长名字：闪退！', '✘ Very long name: it crashes!'), '#e0393e']].forEach(([s, c], i) => tx(x, s, w * (0.03 + (i % 2) * 0.45), h * (0.6 + Math.floor(i / 2) * 0.3), h * 0.18, c, 700));
       } });
-      step(4.0, -16.82, '⑤ 测试', '#e8694f');
+      step(4.0, -16.82, LL('⑤ 测试', '⑤ Testing'), '#e8694f');
       { const arm = K.at(7.8, -13.6); K.P(arm, box(1.4, 0.8, 1.0), '#c9ced6', 0, 0.4, 0); K.P(arm, cyl(0.15, 0.2, 0.2, 12), '#f2b632', 0.4, 0.9, -0.2); K.P(arm, box(0.14, 0.8, 0.14), '#f2b632', 0.25, 1.3, -0.2, { rz: 0.45 }); K.P(arm, box(0.12, 0.55, 0.12), '#f2b632', -0.15, 1.6, -0.2, { rz: 1.1 }); K.P(arm, cyl(0.03, 0.02, 0.3, 8), '#3b3f4a', -0.42, 1.38, -0.2);
         K.P(arm, box(0.24, 0.02, 0.4), '#2b2f3a', -0.42, 0.81, -0.2); K.P(arm, box(0.2, 0.005, 0.36), screenMat('design', 0.6), -0.42, 0.823, -0.2); K.solid(7.8, -13.6, 1.4, 1.0); }
       K.desk(1.2, -7.6, { w: 1.8, two: 'code', pc: 'review', chair: false });
       T.worker(6.6, -11.4, 0, [[0, { skin: 0, hair: 'short', hairColor: 0, outfit: '#ff8c42', pants: 0, extra: 'phones' }, { arms: -0.95 }]], { pc: 'chart', two: 'code' });
       K.board(-0.84, 1.6, -14.6, { ry: H, w: 2.4, h: 1.3, draw: (x, w, h) => {
         x.fillStyle = '#fbfbf7'; x.fillRect(0, 0, w, h);
-        tx(x, 'Bug 追踪板', w / 2, h * 0.14, h * 0.1, '#1d3c44', 900, 'center');
-        [['发现', 3], ['修复中', 2], ['已修好', 5]].forEach(([s, n], i) => {
-          const cx = w * (i + 0.5) / 3; tx(x, s, cx, h * 0.29, h * 0.08, '#e8694f', 900, 'center');
+        tx(x, LL('Bug 追踪板', 'Bug Tracker'), w / 2, h * 0.14, h * 0.1, '#1d3c44', 900, 'center');
+        [[LL('发现', 'Found'), 3], [LL('修复中', 'Fixing'), 2], [LL('已修好', 'Fixed'), 5]].forEach(([s, n], i) => {
+          const cx = w * (i + 0.5) / 3; tx(x, s, cx, h * 0.29, h * 0.08, '#e8694f', 900, 'center', w * 0.31);
           for (let k = 0; k < n; k++) { const bx = cx - w * 0.1 + (k % 2) * w * 0.11, by = h * (0.36 + Math.floor(k / 2) * 0.2); x.fillStyle = i === 2 ? '#b6f0a8' : '#ffe27a'; x.fillRect(bx, by, w * 0.09, h * 0.15); x.fillStyle = '#2b2f3a'; x.beginPath(); x.ellipse(bx + w * 0.045, by + h * 0.075, w * 0.018, h * 0.04, 0, 0, 7); x.fill(); }
         });
       } });
@@ -2781,8 +2796,8 @@ export const LAYOUTS = {
       T.paint(17.35, -11.5, 0.18, 2.0, '#f4f4f0');
       T.paint(15.5, -15.9, 13.0, 2.2, '#7fbf6a', 0.014);
       K.plant(10.8, -16.2, 1.3); K.plant(20.4, -16.2, 1.3);
-      K.board(15.5, 1.3, -16.82, { w: 6.4, h: 1.9, draw: (x, w, h) => { ART.shops(x, w, h); tx(x, '测试街区', w / 2, h * 0.14, h * 0.1, '#1d3c44', 900, 'center'); } });
-      step(15.5, -16.82, '⑤ 测试 · 无人驾驶', '#e8694f', 0, 2.75);
+      K.board(15.5, 1.3, -16.82, { w: 6.4, h: 1.9, draw: (x, w, h) => { ART.shops(x, w, h); tx(x, LL('测试街区', 'Test Street'), w / 2, h * 0.14, h * 0.1, '#1d3c44', 900, 'center'); } });
+      step(15.5, -16.82, LL('⑤ 测试 · 无人驾驶', '⑤ Testing · Self-driving'), '#e8694f', 0, 2.75);
       T.shuttle(11.2, -11.65, [
         ['rear', -0.45, { skin: 2, hair: 'long', hairColor: 0, outfit: '#2f8f86', pants: 0, hold: 'tablet' }, { nod: 0.25, arms: -0.9 }],
         ['front', 0.45, { skin: 1, hair: 'short', hairColor: '#d9d4cc', outfit: '#9b6fe0', pants: 4, extra: 'glasses' }, { turn: 0.4 }],
@@ -2803,11 +2818,11 @@ export const LAYOUTS = {
         ['#ff3b2f', '#4a3b1a', '#1f3b2a'].forEach((c, i) => K.P(g, sph(0.1, 12, 8), i ? c : glowMat('#ff3b2f', 1), -0.36, 2.78 - i * 0.28, 0));
         K.P(g, box(0.34, 0.36, 0.26), '#2b2f3a', 0, 1.8, -0.18); K.P(g, box(0.22, 0.24, 0.02), glowMat('#5fd38d', 0.9), 0, 1.8, -0.315);
         K.round(21.0, -10.0, 0.15); }
-      T.poleSign(10.6, -9.6, '接驳车站', '#2bb3a3');
+      T.poleSign(10.6, -9.6, LL('接驳车站', 'Shuttle Stop'), '#2bb3a3');
       K.board(21.84, 1.75, -6.2, { ry: -H, w: 3.0, h: 1.7, glow: 0.4, draw: (x, w, h) => {
         x.save(); x.scale(w / 256, h * 0.86 / 160); SCREEN.detect(x, 256, 160); x.restore();
         x.fillStyle = '#16233a'; x.fillRect(0, h * 0.86, w, h * 0.14);
-        tx(x, '摄像头画面 · 人工智能识别中', w / 2, h * 0.96, h * 0.08, '#9fd8ff', 900, 'center');
+        tx(x, LL('摄像头画面 · 人工智能识别中', 'Camera View · AI Spotting Things'), w / 2, h * 0.96, h * 0.08, '#9fd8ff', 900, 'center');
       } });
 
       // ⑥ the data centre: racks of servers, the cooling, and the release that sends the new version out to everyone
@@ -2816,15 +2831,15 @@ export const LAYOUTS = {
       K.machine(21.4, 1.5, { ry: -H, w: 1.6, h: 2.0, d: 0.8, color: '#d9dde2', panel: '#7fd1ff' });
       K.board(20.0, 1.65, -3.84, { w: 3.4, h: 1.6, glow: 0.35, draw: (x, w, h) => {
         x.fillStyle = '#10303a'; x.fillRect(0, 0, w, h);
-        tx(x, '发布 · 版本 2.0', w * 0.04, h * 0.15, h * 0.1, '#ffffff', 900);
-        [['打包', 1], ['测试通过', 1], ['先给 5% 用户', 1], ['给全部用户', 0]].forEach(([s, ok], i) => {
+        tx(x, LL('发布 · 版本 2.0', 'Release · Version 2.0'), w * 0.04, h * 0.15, h * 0.1, '#ffffff', 900);
+        [[LL('打包', 'Build'), 1], [LL('测试通过', 'Tests passed'), 1], [LL('先给 5% 用户', 'First 5% of users'), 1], [LL('给全部用户', 'All users'), 0]].forEach(([s, ok], i) => {
           const y = h * (0.3 + i * 0.13); x.fillStyle = ok ? '#5fd38d' : '#ffd27a'; x.beginPath(); x.arc(w * 0.07, y - h * 0.03, h * 0.035, 0, 7); x.fill();
           tx(x, `${s}${ok ? '  ✔' : '  …'}`, w * 0.12, y, h * 0.075, ok ? '#d7f5e0' : '#ffd27a', 700);
         });
         x.fillStyle = '#2b4a55'; x.fillRect(w * 0.04, h * 0.84, w * 0.92, h * 0.08); x.fillStyle = '#5fd38d'; x.fillRect(w * 0.04, h * 0.84, w * 0.92 * 0.87, h * 0.08);
         tx(x, '87%', w * 0.96, h * 0.79, h * 0.08, '#ffd27a', 900, 'right');
       } });
-      step(20.0, -3.84, '⑥ 发布上线', '#2a9d8f');
+      step(20.0, -3.84, LL('⑥ 发布上线', '⑥ Release'), '#2a9d8f');
       { const g = K.at(21.2, -2.6); K.P(g, box(0.6, 1.0, 0.5), '#3b4a5f', 0, 0.5, 0); K.P(g, box(0.64, 0.05, 0.56), '#2b2f3a', 0, 1.02, 0, { rx: 0.2 }); K.P(g, cyl(0.1, 0.1, 0.05, 16), glowMat('#5fd38d', 0.9), 0, 1.07, 0.05); K.solid(21.2, -2.6, 0.6, 0.5); }
 
       // the security centre: a wall of screens watching for trouble, an analyst at work
@@ -2832,12 +2847,12 @@ export const LAYOUTS = {
         x.fillStyle = '#0f1b2a'; x.fillRect(0, 0, w, h);
         SCREEN.map(x, w * 0.5, h);
         x.fillStyle = '#0f1b2a'; x.fillRect(w * 0.52, 0, w * 0.48, h);
-        tx(x, '今天已经拦下', w * 0.55, h * 0.18, h * 0.07, '#9fd8ff', 700);
-        tx(x, '1,024 次', w * 0.55, h * 0.34, h * 0.13, '#5fd38d', 900); tx(x, '可疑的登录', w * 0.55, h * 0.45, h * 0.07, '#9fd8ff', 700);
-        tx(x, '37 封骗人的邮件', w * 0.55, h * 0.62, h * 0.08, '#ffd27a', 900);
-        tx(x, '系统状态：安全 ✔', w * 0.55, h * 0.84, h * 0.08, '#5fd38d', 900);
+        tx(x, LL('今天已经拦下', 'Blocked today'), w * 0.55, h * 0.18, h * 0.07, '#9fd8ff', 700);
+        tx(x, LL('1,024 次', '1,024'), w * 0.55, h * 0.34, h * 0.13, '#5fd38d', 900); tx(x, LL('可疑的登录', 'suspicious logins'), w * 0.55, h * 0.45, h * 0.07, '#9fd8ff', 700);
+        tx(x, LL('37 封骗人的邮件', '37 scam emails'), w * 0.55, h * 0.62, h * 0.08, '#ffd27a', 900);
+        tx(x, LL('系统状态：安全 ✔', 'System: Safe ✔'), w * 0.55, h * 0.84, h * 0.08, '#5fd38d', 900);
       } });
-      K.board(21.84, 2.95, 12.2, { ry: -H, w: 3.2, h: 0.4, text: '网络安全 · 24 小时守护', bg: '#24365e', fg: '#ffffff' });
+      K.board(21.84, 2.95, 12.2, { ry: -H, w: 3.2, h: 0.4, text: LL('网络安全 · 24 小时守护', 'Cyber Security · On Guard 24/7'), bg: '#24365e', fg: '#ffffff' });
       T.worker(19.6, 12.2, -H, [[-0.5, { skin: 2, hair: 'short', hairColor: 0, outfit: '#24365e', pants: 0, extra: 'headset' }, { arms: -1.0, nod: 0.05 }], [0.5, null]], { w: 2.2, two: 'shield', pc: 'cctv', color: '#3b4a5f' });
       K.plant(21.4, 16.4);
 
@@ -2856,9 +2871,9 @@ export const LAYOUTS = {
         K.P(g, sph(0.02, 8, 6), '#ffffff', 0.2, 0.81, -0.3); K.solid(-16.4, -9.0, 2.74, 1.52); }
       K.board(-21.84, 1.6, -13.6, { ry: H, w: 2.6, h: 1.4, draw: (x, w, h) => {
         x.fillStyle = '#fffdf3'; x.fillRect(0, 0, w, h);
-        tx(x, '09:30 每日站会', w * 0.05, h * 0.18, h * 0.12, '#1d3c44', 900);
-        tx(x, '每人一分钟，站着说：', w * 0.05, h * 0.34, h * 0.08, '#5d6d7e', 700);
-        ['① 昨天做了什么？', '② 今天要做什么？', '③ 遇到什么困难？'].forEach((s, i) => tx(x, s, w * 0.08, h * (0.52 + i * 0.16), h * 0.09, '#4d8ff0', 700));
+        tx(x, LL('09:30 每日站会', '09:30 Daily Stand-up'), w * 0.05, h * 0.18, h * 0.12, '#1d3c44', 900);
+        tx(x, LL('每人一分钟，站着说：', 'One minute each, standing up:'), w * 0.05, h * 0.34, h * 0.08, '#5d6d7e', 700);
+        [LL('① 昨天做了什么？', '① What did I do yesterday?'), LL('② 今天要做什么？', '② What will I do today?'), LL('③ 遇到什么困难？', '③ Am I stuck on anything?')].forEach((s, i) => tx(x, s, w * 0.08, h * (0.52 + i * 0.16), h * 0.09, '#4d8ff0', 700));
       } });
       K.plant(-11.6, -16.3); K.bin(-11.6, -14.9);
     },
@@ -2883,11 +2898,11 @@ export const LAYOUTS = {
     // The control room watches every step, day and night; the visitor centre tells the whole story.
     size: [44, 34], door: 0, wall: '#eaf3f4', outer: 'glass', accent: '#1d9a9a',
     rooms: [
-      ['访客中心', -11, 7, 11, 17, 'stone', '#e1edef'], ['进水池', -22, 7, -11, 17, 'grid', '#c9d2d4'],
-      ['微过滤', -22, -4, -11, 7, 'grid', '#c5d1d4'], ['中央控制室', -11, -4, 11, 7, 'carpet', '#4d5e6e'],
-      ['反渗透', -22, -17, -11, -4, 'grid', '#c1cbd6'], ['紫外线消毒', -11, -17, 0, -4, 'grid', '#cdc8de'],
-      ['化验室', 0, -17, 11, -4, 'tile', '#e4edf0'], ['送水泵房', 11, -17, 22, -4, 'grid', '#c9d3cc'],
-      ['水质监测船', 14.9, 3.6, 21, 6.0, 'none', ''], ['蓄水池', 11, -4, 22, 17, 'stone', '#d3dbc6'],
+      [LL('访客中心', 'Visitor Centre'), -11, 7, 11, 17, 'stone', '#e1edef'], [LL('进水池', 'Intake Pool'), -22, 7, -11, 17, 'grid', '#c9d2d4'],
+      [LL('微过滤', 'Microfiltration'), -22, -4, -11, 7, 'grid', '#c5d1d4'], [LL('中央控制室', 'Control Room'), -11, -4, 11, 7, 'carpet', '#4d5e6e'],
+      [LL('反渗透', 'Reverse Osmosis'), -22, -17, -11, -4, 'grid', '#c1cbd6'], [LL('紫外线消毒', 'UV Disinfection'), -11, -17, 0, -4, 'grid', '#cdc8de'],
+      [LL('化验室', 'Lab'), 0, -17, 11, -4, 'tile', '#e4edf0'], [LL('送水泵房', 'Pump House'), 11, -17, 22, -4, 'grid', '#c9d3cc'],
+      [LL('水质监测船', 'Water Testing Boat'), 14.9, 3.6, 21, 6.0, 'none', ''], [LL('蓄水池', 'Reservoir'), 11, -4, 22, 17, 'stone', '#d3dbc6'],
     ],
     walls: [
       [-22, 7, 11, 7, -16.5, 0], [-11, 7, -11, 17, 12], [11, -4, 11, 17, 1.5, 12], [-11, -4, -11, 7, 1.5],
@@ -2900,7 +2915,7 @@ export const LAYOUTS = {
     props(K) {
       const Wb = waterBits(K), tx = Wb.text;
       const step = (x, z, text, bg, ry = 0, y = 2.8) => K.board(x, y, z, { ry, w: 3.2, h: 0.5, text, bg, fg: '#ffffff' });
-      const C = ['#6b8a9a', '#4d8ff0', '#3a6ea5', '#8f7dff', '#e9a21f', '#2a9d8f', '#5aac5f'], NAMES = ['进水', '微过滤', '反渗透', '紫外线', '化验', '送水', '蓄水池'];
+      const C = ['#6b8a9a', '#4d8ff0', '#3a6ea5', '#8f7dff', '#e9a21f', '#2a9d8f', '#5aac5f'], NAMES = [LL('进水', 'Intake'), LL('微过滤', 'Filter'), LL('反渗透', 'RO'), LL('紫外线', 'UV'), LL('化验', 'Lab'), LL('送水', 'Pump'), LL('蓄水池', 'Reservoir')];
       const kid = (skin, hair) => ({ skin, hair, hairColor: 0, outfit: '#ffffff', pants: '#2a4d8f', age: 'kid' });
       const D = {
         hat: { skin: 2, hair: 'short', hairColor: 0, outfit: '#2f4f7f', pants: '#1f2a3a', head: 'helmet', hat: '#ffffff', vest: '#ff8a1e', hold: 'flask' },
@@ -2923,14 +2938,14 @@ export const LAYOUTS = {
       // the visitor centre: the four taps, a giant drop, a model of the plant, NEWater to taste, a class watching the journey
       const ft = K.at(-6.2, 7.6);
       K.P(ft, box(6.4, 2.4, 0.3), '#1d9a9a', 0, 1.2, 0);
-      ['本地集水', '进口水', '新生水', '淡化海水'].forEach((s, i) => {
+      [LL('本地集水', 'Local Catchment'), LL('进口水', 'Imported Water'), LL('新生水', 'NEWater'), LL('淡化海水', 'Desalinated Water')].forEach((s, i) => {
         const x = -2.4 + i * 1.6;
         K.P(ft, box(0.12, 0.12, 0.4), '#c9d0d6', x, 1.5, 0.3); K.P(ft, cyl(0.05, 0.05, 0.2, 8), '#c9d0d6', x, 1.38, 0.45);
         K.P(ft, sph(0.08, 10, 8), Wb.dropM, x, 1.1, 0.45, { s: [1, 1.4, 1] });
         K.P(ft, box(0.6, 0.1, 0.4), '#e9eef0', x, 0.85, 0.35);
         sign(ft, s, 1.4, 0.32, x, 0.5, 0.16, { bg: ['#4f9d5a', '#e9a21f', '#4d8ff0', '#9b6fe0'][i], fg: '#ffffff' });
       });
-      sign(ft, '四大水喉', 3, 0.5, 0, 2.15, 0.16, { bg: '#ffffff', fg: '#1d9a9a' });
+      sign(ft, LL('四大水喉', 'Four National Taps'), 3, 0.5, 0, 2.15, 0.16, { bg: '#ffffff', fg: '#1d9a9a' });
       K.solid(-6.2, 7.75, 6.4, 0.9);
       {
         const dm = soft({ color: '#7fd1ff', transparent: true, opacity: 0.75, roughness: 0.1 }), d = K.at(-8.4, 14.6);
@@ -2945,29 +2960,29 @@ export const LAYOUTS = {
         K.P(g, cyl(0.07, 0.07, 0.6, 10), '#c9d0d6', 0.9, h + 0.12, -0.3, { rz: H });
         K.P(g, box(0.5, 0.02, 0.05), Wb.uvM, 0.9, h + 0.2, -0.24);
         K.P(g, box(0.5, 0.04, 0.4), soft({ color: '#3f8fb0', roughness: 0.2 }), 0.95, h + 0.03, 0.4);
-        sign(g, '新生水厂模型', 1.0, 0.2, -0.6, h + 0.1, 0.7, { bg: '#1d9a9a', fg: '#ffffff' });
+        sign(g, LL('新生水厂模型', 'NEWater Plant Model'), 1.0, 0.2, -0.6, h + 0.1, 0.7, { bg: '#1d9a9a', fg: '#ffffff' });
       } });
       {
         // bottles of NEWater for visitors to taste
         K.counter(-5.6, 16.2, { w: 2.4, d: 0.6, color: '#e9eef0', band: '#1d9a9a', ry: Math.PI });
         const bt = K.at(-5.6, 16.2, Math.PI);
         for (let i = 0; i < 10; i++) { const bx = -0.9 + (i % 5) * 0.45, bz = -0.1 + Math.floor(i / 5) * 0.22; K.P(bt, cyl(0.055, 0.055, 0.24, 10), '#bfe6f5', bx, 1.24, bz); K.P(bt, cyl(0.03, 0.03, 0.05, 8), '#1d9a9a', bx, 1.385, bz); }
-        sign(bt, '新生水 · 欢迎品尝', 1.8, 0.3, 0, 0.7, 0.31, { bg: '#1d9a9a', fg: '#ffffff' });
+        sign(bt, LL('新生水 · 欢迎品尝', 'NEWater · Have a Taste'), 1.8, 0.3, 0, 0.7, 0.31, { bg: '#1d9a9a', fg: '#ffffff' });
       }
       Wb.poster(6.4, 7.95, 0, 3.6, 1.6, (x, w, h) => {
         x.fillStyle = '#f2fbfc'; x.fillRect(0, 0, w, h);
-        tx(x, '一滴水的旅程', w / 2, h * 0.17, h * 0.13, '#145c66', 900, 'center');
+        tx(x, LL('一滴水的旅程', "A Water Drop's Journey"), w / 2, h * 0.17, h * 0.13, '#145c66', 900, 'center');
         const cw = w / 7;
         NAMES.forEach((s, i) => {
           const cx = cw * (i + 0.5), cy = h * 0.45;
           x.fillStyle = C[i]; x.beginPath(); x.arc(cx, cy, h * 0.1, 0, 7); x.fill();
           tx(x, String(i + 1), cx, cy + h * 0.04, h * 0.11, '#ffffff', 900, 'center');
-          tx(x, s, cx, h * 0.69, h * 0.085, '#1d3c44', 700, 'center');
+          tx(x, s, cx, h * 0.69, h * 0.085, '#1d3c44', 700, 'center', cw * 0.94);
           if (i < 6) { x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(cx + cw * 0.36, cy - h * 0.035); x.lineTo(cx + cw * 0.36 + h * 0.05, cy); x.lineTo(cx + cw * 0.36, cy + h * 0.035); x.fill(); }
         });
         x.strokeStyle = '#7fb8c9'; x.lineWidth = 4; x.setLineDash([10, 8]);
         x.beginPath(); x.moveTo(cw * 6.5, h * 0.76); x.lineTo(cw * 6.5, h * 0.84); x.lineTo(cw * 0.5, h * 0.84); x.lineTo(cw * 0.5, h * 0.78); x.stroke(); x.setLineDash([]);
-        tx(x, '用过的水，变回干净的新生水', w / 2, h * 0.96, h * 0.075, '#5d6d7e', 700, 'center');
+        tx(x, LL('用过的水，变回干净的新生水', 'Used water becomes clean NEWater'), w / 2, h * 0.96, h * 0.075, '#5d6d7e', 700, 'center');
       });
       for (const [z, kids] of [[10.0, [[0, kid(0, 'twin')], [1, kid(3, 'short')], [3, kid(4, 'bun')]]], [11.4, [[1, kid(1, 'spiky')], [3, kid(2, 'long')]]]]) {
         const g = K.seats(6.4, z, { n: 5, ry: Math.PI, color: '#1d9a9a' });
@@ -2976,7 +2991,7 @@ export const LAYOUTS = {
       K.plant(-2.6, 16.2); K.plant(2.6, 16.2); K.plant(10.2, 7.8);
 
       // ① intake: treated used water from the water reclamation plant comes in through a big pipe
-      step(-21.86, 9.4, '① 进水 · 来自水回收厂', C[0], H);
+      step(-21.86, 9.4, LL('① 进水 · 来自水回收厂', '① Intake · From Water Reclamation'), C[0], H);
       K.board(-21.86, 1.5, 9.4, { ry: H, w: 3.2, h: 1.6, draw: (x, w, h) => {
         x.fillStyle = '#dff3fb'; x.fillRect(0, 0, w, h * 0.34); x.fillStyle = '#c9a66b'; x.fillRect(0, h * 0.34, w, h * 0.66);
         x.fillStyle = '#7aa35a'; x.fillRect(0, h * 0.32, w, h * 0.04);
@@ -2991,16 +3006,16 @@ export const LAYOUTS = {
         x.fillStyle = '#e9eef0'; x.fillRect(w * 0.62, h * 0.14, w * 0.15, h * 0.18); x.fillRect(w * 0.82, h * 0.14, w * 0.15, h * 0.18);
         x.fillStyle = '#1d9a9a'; x.fillRect(w * 0.82, h * 0.14, w * 0.15, h * 0.04);
         x.strokeStyle = '#4d8ff0'; x.lineWidth = 5; x.beginPath(); x.moveTo(w * 0.77, h * 0.25); x.lineTo(w * 0.82, h * 0.25); x.stroke();
-        tx(x, '家里', w * 0.18, h * 0.05 + 12, 15, '#1d3c44', 700, 'center');
-        tx(x, '下水道', w * 0.2, h * 0.56, 14, '#ffffff', 700, 'center');
-        tx(x, '深层隧道', w * 0.36, h * 0.92, 16, '#ffffff', 900, 'center');
-        tx(x, '水回收厂', w * 0.695, h * 0.44, 14, '#1d3c44', 700, 'center');
-        tx(x, '新生水厂', w * 0.895, h * 0.44, 14, '#145c66', 900, 'center');
+        tx(x, LL('家里', 'Homes'), w * 0.18, h * 0.05 + 12, 15, '#1d3c44', 700, 'center');
+        tx(x, LL('下水道', 'Sewers'), w * 0.2, h * 0.56, 14, '#ffffff', 700, 'center');
+        tx(x, LL('深层隧道', 'Deep Tunnel'), w * 0.36, h * 0.92, 16, '#ffffff', 900, 'center');
+        tx(x, LL('水回收厂', 'Reclamation'), w * 0.695, h * 0.44, 14, '#1d3c44', 700, 'center', w * 0.17);
+        tx(x, LL('新生水厂', 'NEWater'), w * 0.895, h * 0.44, 14, '#145c66', 900, 'center', w * 0.16);
       } });
       Wb.pool(-18.2, 13.8, 6.0, 4.0, 1.0, Wb.wave(5.6, 3.6));
       K.pipe(-22, 0.7, 13.8, -20.9, 0.7, 13.8, 0.42, '#8a9099');
       for (const r of [0.5, 0.9]) K.P(K.at(-20.4, 13.8), new THREE.RingGeometry(r, r + 0.06, 28), soft({ color: '#ffffff', transparent: true, opacity: 0.5, depthWrite: false }), 0, 0.86, 0, { rx: -H, noShadow: true });
-      sign(K.at(-15.19, 13.8, H), '进水池 · 来自水回收厂的处理水', 2.8, 0.36, 0, 0.6, 0, { bg: C[0], fg: '#ffffff' });
+      sign(K.at(-15.19, 13.8, H), LL('进水池 · 来自水回收厂的处理水', 'Intake Pool · Treated Used Water'), 2.8, 0.36, 0, 0.6, 0, { bg: C[0], fg: '#ffffff' });
       K.pipe(-19.6, 0.2, 11.6, -19.6, 2.8, 11.6, 0.2, '#7fb8c9'); K.round(-19.6, 11.6, 0.22);
       K.pipe(-19.6, 2.8, 11.6, -19.6, 2.8, 5.2, 0.2, '#7fb8c9');
       K.machine(-12.6, 8.2, { w: 1.4, h: 1.0, d: 1.0, color: '#4d8ff0', panel: '#ffd27a' });
@@ -3008,15 +3023,15 @@ export const LAYOUTS = {
       Wb.stander(-17.2, 11.1, 0, D.hat, { arms: -0.55, nod: 0.35 });
 
       // ② microfiltration: water passes through membranes with tiny holes; air is pumped in now and then to check none has torn
-      step(-13.3, -3.86, '② 微过滤 · 挡住细小颗粒和细菌', C[1]);
+      step(-13.3, -3.86, LL('② 微过滤 · 挡住细小颗粒和细菌', '② Microfiltration · Stops Tiny Bits & Bacteria'), C[1]);
       Wb.mfRack(-19.6, 1.5, 2.6, 7.4);
-      sign(K.tank(-12.4, -2.6, { r: 0.85, h: 2.2, band: '#4d8ff0' }), '反冲洗水箱', 1.0, 0.24, 0, 1.2, 0.87, { bg: '#4d8ff0', fg: '#ffffff' });
+      sign(K.tank(-12.4, -2.6, { r: 0.85, h: 2.2, band: '#4d8ff0' }), LL('反冲洗水箱', 'Backwash Tank'), 1.0, 0.24, 0, 1.2, 0.87, { bg: '#4d8ff0', fg: '#ffffff' });
       K.pipe(-18.3, 2.4, -2.6, -13.25, 2.4, -2.6, 0.12, '#4d8ff0');
       K.pipe(-20.15, 2.6, -2.2, -20.15, 2.6, -14.9, 0.16, '#3a6ea5');
       Wb.stander(-17.6, 3.4, -H, D.hat2, { arms: -0.6, nod: 0.2 });
 
       // ③ reverse osmosis: high-pressure pumps squeeze the water through membranes so fine even salt cannot pass
-      step(-11.14, -6.4, '③ 反渗透 · 加压挤过超细的膜', C[2], -H);
+      step(-11.14, -6.4, LL('③ 反渗透 · 加压挤过超细的膜', '③ Reverse Osmosis · Squeezed Through'), C[2], -H);
       Wb.roRack(-17.2, -15.6, 5.6); Wb.roRack(-17.2, -12.8, 5.6);
       for (const z of [-15.6, -12.8]) K.pipe(-20.15, 2.6, z, -19.6, 2.16, z, 0.1, '#3a6ea5');
       Wb.hpPump(-20.6, -9.4); Wb.hpPump(-20.6, -6.4);
@@ -3026,13 +3041,13 @@ export const LAYOUTS = {
       K.pipe(-14.6, 2.75, -14.2, 17.8, 2.75, -14.2, 0.16, '#7fb8c9');
 
       // ④ ultraviolet: strong violet light leaves any germ that slipped through unable to multiply
-      step(-0.14, -6.4, '④ 紫外线消毒 · 让病菌没法繁殖', C[3], -H);
+      step(-0.14, -6.4, LL('④ 紫外线消毒 · 让病菌没法繁殖', '④ UV Light · Stops Germs Multiplying'), C[3], -H);
       Wb.uv(-5.8, -15.6); Wb.uv(-5.8, -13.2);
       Wb.analyzers(-6.2, -4.45, Math.PI);
       Wb.stander(-4.2, -11.9, Math.PI, D.eng, { arms: -0.3, nod: 0.25 });
 
       // ⑤ the laboratory: samples from every step and from the reservoir are tested, by hand and under the microscope
-      step(10.86, -7.0, '⑤ 化验室 · 天天检验水样', C[4], -H);
+      step(10.86, -7.0, LL('⑤ 化验室 · 天天检验水样', '⑤ Lab · Tests Samples Every Day'), C[4], -H);
       K.table(5.0, -15.6, { w: 5.0, d: 1.0, h: 0.92, color: '#e9eef0', leg: '#9aa3ad', items: (g, h) => {
         for (let i = 0; i < 6; i++) { K.P(g, cyl(0.045, 0.045, 0.2, 10), '#e9f6fa', -2.0 + i * 0.16, h + 0.16, -0.25); K.P(g, cyl(0.04, 0.04, 0.1, 10), ['#7fd1ff', '#5fd38d', '#ffd27a'][i % 3], -2.0 + i * 0.16, h + 0.11, -0.25); }
         K.P(g, box(1.1, 0.06, 0.2), '#9aa3ad', -1.6, h + 0.03, -0.25);
@@ -3049,38 +3064,38 @@ export const LAYOUTS = {
         K.P(g, cyl(0.1, 0.1, 0.02, 14), '#f2d6a2', -0.2, h + 0.01, -0.25);
       } });
       Wb.stoolSit(9.35, -14.6, H, D.labA, { arms: -1.0, nod: 0.45 });
-      sign(K.machine(1.0, -16.2, { w: 1.4, h: 1.6, d: 0.8, color: '#e9eef0', panel: '#5fd38d' }), '培养箱', 0.7, 0.2, 0, 1.4, 0.41, { bg: '#2a9d8f', fg: '#ffffff' });
+      sign(K.machine(1.0, -16.2, { w: 1.4, h: 1.6, d: 0.8, color: '#e9eef0', panel: '#5fd38d' }), LL('培养箱', 'Incubator'), 0.7, 0.2, 0, 1.4, 0.41, { bg: '#2a9d8f', fg: '#ffffff' });
       Wb.hood(2.4, -4.5, Math.PI);
       K.fridge(4.4, -4.5, { ry: Math.PI });
       Wb.worker(10.2, -6.0, -H, [[0, D.labB]], { w: 1.6, pc: 'chart' });
       K.shelf(0.35, -6.0, { ry: H, w: 2.2, h: 1.6, color: '#e9eef0', fill: 'bottles' });
 
       // ⑥ the pump house: NEWater waits in a clear-water tank, then pumps send it through pipes to the factories
-      step(21.86, -8.0, '⑥ 送水 · 送往工厂和蓄水池', C[5], -H);
-      sign(K.tank(19.4, -14.6, { r: 1.6, h: 2.4, band: '#1d9a9a' }), '新生水', 1.2, 0.36, 0, 1.4, 1.62, { bg: '#1d9a9a', fg: '#ffffff' });
+      step(21.86, -8.0, LL('⑥ 送水 · 送往工厂和蓄水池', '⑥ Pumping · To Factories & Reservoir'), C[5], -H);
+      sign(K.tank(19.4, -14.6, { r: 1.6, h: 2.4, band: '#1d9a9a' }), LL('新生水', 'NEWater'), 1.2, 0.36, 0, 1.4, 1.62, { bg: '#1d9a9a', fg: '#ffffff' });
       for (const z of [-10.6, -8.6, -6.6]) { K.machine(20.9, z, { w: 1.4, h: 1.2, d: 1.0, color: '#2a9d8f', panel: '#ffd27a', ry: -H }); K.pipe(20.9, 1.2, z, 20.9, 2.25, z, 0.1, '#7fb8c9'); }
       K.pipe(20.9, 2.25, -12.6, 20.9, 2.25, -5.0, 0.16, '#7fb8c9'); K.pipe(20.9, 2.25, -12.6, 20.2, 2.25, -13.4, 0.16, '#7fb8c9');
       K.pipe(20.9, 2.25, -5.0, 19.5, 2.25, -5.0, 0.16, '#7fb8c9'); K.pipe(19.5, 2.25, -5.0, 19.5, 2.25, -2.9, 0.16, '#7fb8c9');
       K.pipe(18.4, 0.5, -15.8, 18.4, 0.5, -17, 0.2, '#7fb8c9');
-      K.board(16.5, 1.5, -16.86, { w: 2.4, h: 0.5, text: '送往晶圆厂和工厂 →', bg: '#2a9d8f', fg: '#ffffff' });
+      K.board(16.5, 1.5, -16.86, { w: 2.4, h: 0.5, text: LL('送往晶圆厂和工厂 →', 'To Chip Fabs & Factories →'), bg: '#2a9d8f', fg: '#ffffff' });
       K.board(11.14, 1.6, -15.0, { ry: H, w: 2.4, h: 1.4, draw: (x, w, h) => {
         x.fillStyle = '#f4f8f6'; x.fillRect(0, 0, w, h);
-        tx(x, '新生水管网', w / 2, 22, 18, '#145c66', 900, 'center');
-        const hub = [w * 0.2, h * 0.6], ends = [[w * 0.78, h * 0.32, '晶圆厂'], [w * 0.82, h * 0.62, '工厂'], [w * 0.7, h * 0.88, '蓄水池']];
+        tx(x, LL('新生水管网', 'NEWater Pipes'), w / 2, 22, 18, '#145c66', 900, 'center');
+        const hub = [w * 0.2, h * 0.6], ends = [[w * 0.78, h * 0.32, LL('晶圆厂', 'Chip fab')], [w * 0.82, h * 0.62, LL('工厂', 'Factory')], [w * 0.7, h * 0.88, LL('蓄水池', 'Reservoir')]];
         x.strokeStyle = '#4d8ff0'; x.lineWidth = 6;
         for (const [ex, ey] of ends) { x.beginPath(); x.moveTo(...hub); x.lineTo(ex, hub[1]); x.lineTo(ex, ey); x.stroke(); }
         x.fillStyle = '#1d9a9a'; x.beginPath(); x.arc(...hub, 12, 0, 7); x.fill();
-        tx(x, '水厂', hub[0], hub[1] + 30, 13, '#1d3c44', 700, 'center');
+        tx(x, LL('水厂', 'Plant'), hub[0], hub[1] + 30, 13, '#1d3c44', 700, 'center');
         for (const [ex, ey, s] of ends) { x.fillStyle = '#2a9d8f'; x.fillRect(ex - 8, ey - 8, 16, 16); tx(x, s, ex + 12, ey + 5, 13, '#1d3c44', 700); }
         x.fillStyle = '#e0393e'; x.beginPath(); x.arc(w * 0.5, hub[1], 9, 0, 7); x.fill(); tx(x, '!', w * 0.5, hub[1] + 5, 13, '#ffffff', 900, 'center');
-        tx(x, '查漏点', w * 0.5, hub[1] - 14, 12, '#e0393e', 700, 'center');
+        tx(x, LL('查漏点', 'Leak check'), w * 0.5, hub[1] - 14, 12, '#e0393e', 700, 'center');
       } });
       Wb.cutaway(15.4, -11.4);
       { const st = K.at(16.6, -8.4); K.P(st, cyl(0.03, 0.03, 1.8, 6), '#c08a5a', 0, 0.9, 0); K.P(st, cyl(0.12, 0.08, 0.12, 10), '#3b3f4a', 0, 1.85, 0); K.round(16.6, -8.4, 0.15); }
       Wb.stander(19.6, -8.6, H, D.valve, { arms: -0.85, nod: 0.2 });
 
       // ⑦ the reservoir: a bank to walk along, the water, a jetty with the monitoring boat, robot swans, a buoy
-      step(16.6, -3.86, '⑦ 蓄水池 · 和雨水一起储存', C[6]);
+      step(16.6, -3.86, LL('⑦ 蓄水池 · 和雨水一起储存', '⑦ Reservoir · Stored with Rainwater'), C[6]);
       K.P(K.at(0, 0), new THREE.PlaneGeometry(7.5, 21), Wb.wave(7.5, 21), 18.25, 0.03, 6.5, { rx: -H, noShadow: true });
       for (const [a, b] of [[-4, 6.2], [8.2, 17]]) K.P(K.at(0, 0), box(0.25, 0.16, b - a), '#b9c0c8', 14.55, 0.08, (a + b) / 2);
       for (const [a, b] of [[-3.8, -0.3], [1.5, 6.1], [8.3, 16.8]]) K.posts(14.38, a, 14.38, b, '#1d9a9a');
@@ -3091,18 +3106,18 @@ export const LAYOUTS = {
       { const gw = K.at(16.6, 6.1); K.P(gw, box(1.4, 0.05, 0.5), '#9aa3ad', 0, 0.3, 0); for (const s of [-1, 1]) { K.P(gw, box(0.04, 0.6, 0.04), '#b9c0c8', s * 0.68, 0.6, 0); K.P(gw, box(0.04, 0.04, 0.5), '#f2b632', s * 0.68, 0.9, 0); } }
       Wb.boat(14.9, 4.8, { helm: D.helm, sci: D.sci });
       Wb.stander(15.85, 4.35, -2.25, D.deck, { arms: -0.9, nod: 0.3 }, 0.3);
-      { const sp = K.at(13.9, 8.7, -H); K.P(sp, cyl(0.04, 0.04, 1.5, 6), '#3b3f4a', 0, 0.75, 0); sign(sp, '监测船码头', 1.1, 0.3, 0, 1.45, 0.03, { bg: '#1d9a9a', fg: '#ffffff' }); K.round(13.9, 8.7, 0.1); }
+      { const sp = K.at(13.9, 8.7, -H); K.P(sp, cyl(0.04, 0.04, 1.5, 6), '#3b3f4a', 0, 0.75, 0); sign(sp, LL('监测船码头', 'Boat Jetty'), 1.1, 0.3, 0, 1.45, 0.03, { bg: '#1d9a9a', fg: '#ffffff' }); K.round(13.9, 8.7, 0.1); }
       // where the first job is done: a sampling spot on the bank, with a cool box and a long sampling pole
       { const sp = K.at(13.9, -0.7); K.P(sp, box(0.5, 0.36, 0.36), '#3a6ea5', 0, 0.18, 0); K.P(sp, box(0.52, 0.05, 0.38), '#ffffff', 0, 0.38, 0); K.round(13.9, -0.7, 0.3); }
       K.pipe(14.2, 0.05, -1.4, 14.3, 2.3, -1.2, 0.025, '#c08a5a');
-      { const sp = K.at(14.2, 1.6, -H); K.P(sp, cyl(0.03, 0.03, 1.1, 6), '#3b3f4a', 0, 0.55, 0); sign(sp, '采样点', 0.6, 0.22, 0, 1.12, 0.03, { bg: C[6], fg: '#ffffff' }); }
+      { const sp = K.at(14.2, 1.6, -H); K.P(sp, cyl(0.03, 0.03, 1.1, 6), '#3b3f4a', 0, 0.55, 0); sign(sp, LL('采样点', 'Sampling Point'), 0.6, 0.22, 0, 1.12, 0.03, { bg: C[6], fg: '#ffffff' }); }
       // the outfall: NEWater from the pump house pours in to join the rain
       K.pipe(19.5, 2.25, -2.9, 19.5, 0.75, -2.3, 0.16, '#7fb8c9');
       K.P(K.at(19.5, -2.25), box(0.2, 0.7, 0.2), soft({ color: '#cfefff', transparent: true, opacity: 0.6, depthWrite: false }), 0, 0.4, 0, { noShadow: true });
       K.P(K.at(19.5, -2.25), new THREE.RingGeometry(0.15, 0.4, 20), soft({ color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false }), 0, 0.045, 0, { rx: -H, noShadow: true });
-      K.board(19.6, 1.3, -3.86, { w: 2.2, h: 0.4, text: '新生水注入蓄水池', bg: '#2a9d8f', fg: '#ffffff' });
+      K.board(19.6, 1.3, -3.86, { w: 2.2, h: 0.4, text: LL('新生水注入蓄水池', 'NEWater into Reservoir'), bg: '#2a9d8f', fg: '#ffffff' });
       Wb.swan(17.0, -0.8, 2.2); Wb.swan(18.6, 12.6, 0.8); Wb.swan(20.3, 14.8, -2.4);
-      K.board(14.26, 1.2, 12.0, { ry: -H, w: 1.8, h: 0.45, text: '机器天鹅 · 边游边测水质', bg: '#1d9a9a', fg: '#ffffff' });
+      K.board(14.26, 1.2, 12.0, { ry: -H, w: 1.8, h: 0.45, text: LL('机器天鹅 · 边游边测水质', 'Robot Swan · Tests Water as It Swims'), bg: '#1d9a9a', fg: '#ffffff' });
       Wb.buoy(20.4, 1.0);
       { const gp = K.at(15.1, 10.4); K.P(gp, box(0.08, 2.0, 0.08), '#9aa3ad', 0.06, 1.0, 0); }
       K.board(15.04, 1.0, 10.4, { ry: -H, w: 0.26, h: 1.8, draw: (x, w, h) => {
@@ -3116,15 +3131,15 @@ export const LAYOUTS = {
       // the control room: the whole plant on a video wall, operators at their consoles, the map of monitoring stations
       K.board(-1.0, 1.75, -3.86, { w: 10, h: 2.7, glow: 0.45, draw: (x, w, h) => {
         x.fillStyle = '#0f2a33'; x.fillRect(0, 0, w, h);
-        tx(x, '新生水厂 · 实时监控', w * 0.02, h * 0.12, h * 0.075, '#7fd1ff', 900);
-        tx(x, '● 全厂运行正常', w * 0.84, h * 0.12, h * 0.06, '#5fd38d', 700, 'right');
-        const vals = ['流量 正常', '膜压差 低', '电导率 低', '强度 达标', '水质 合格', '水压 稳定', '水位 正常'], cw = w * 0.82 / 7, y0 = h * 0.24, bh = h * 0.3;
+        tx(x, LL('新生水厂 · 实时监控', 'NEWater Plant · Live Monitor'), w * 0.02, h * 0.12, h * 0.075, '#7fd1ff', 900);
+        tx(x, LL('● 全厂运行正常', '● All running normally'), w * 0.84, h * 0.12, h * 0.06, '#5fd38d', 700, 'right');
+        const vals = [LL('流量 正常', 'Flow OK'), LL('膜压差 低', 'Pressure low'), LL('电导率 低', 'Salts low'), LL('强度 达标', 'Strength OK'), LL('水质 合格', 'Quality pass'), LL('水压 稳定', 'Pressure steady'), LL('水位 正常', 'Level OK')], cw = w * 0.82 / 7, y0 = h * 0.24, bh = h * 0.3;
         NAMES.forEach((s, i) => {
           const bx = w * 0.02 + i * cw;
           x.fillStyle = C[i]; x.fillRect(bx + cw * 0.08, y0, cw * 0.78, bh);
           tx(x, String(i + 1), bx + cw * 0.47, y0 + bh * 0.45, bh * 0.34, '#ffffff', 900, 'center');
-          tx(x, s, bx + cw * 0.47, y0 + bh * 0.85, bh * 0.22, '#ffffff', 700, 'center');
-          tx(x, vals[i], bx + cw * 0.47, y0 + bh + h * 0.1, h * 0.058, '#d7dce4', 700, 'center');
+          tx(x, s, bx + cw * 0.47, y0 + bh * 0.85, bh * 0.22, '#ffffff', 700, 'center', cw * 0.74);
+          tx(x, vals[i], bx + cw * 0.47, y0 + bh + h * 0.1, h * 0.058, '#d7dce4', 700, 'center', cw * 0.95);
           if (i < 6) { x.fillStyle = '#7fd1ff'; x.beginPath(); x.moveTo(bx + cw * 0.88, y0 + bh * 0.42); x.lineTo(bx + cw * 1.06, y0 + bh * 0.5); x.lineTo(bx + cw * 0.88, y0 + bh * 0.58); x.fill(); }
         });
         // a day's trend along the bottom
@@ -3135,7 +3150,7 @@ export const LAYOUTS = {
         x.fillStyle = '#1c4a52'; x.beginPath(); x.ellipse(w * 0.92, h * 0.55, w * 0.065, h * 0.32, 0, 0, 7); x.fill();
         x.fillStyle = '#3f8fb0'; for (const [a, b, r] of [[0.9, 0.45, 0.025], [0.94, 0.62, 0.02], [0.91, 0.72, 0.015]]) { x.beginPath(); x.arc(w * a, h * b, w * r, 0, 7); x.fill(); }
         x.fillStyle = '#5fd38d'; for (const [a, b] of [[0.89, 0.42], [0.95, 0.6], [0.92, 0.74], [0.88, 0.3], [0.96, 0.4]]) { x.beginPath(); x.arc(w * a, h * b, 5, 0, 7); x.fill(); }
-        tx(x, '监测站', w * 0.92, h * 0.95, h * 0.055, '#d7dce4', 700, 'center');
+        tx(x, LL('监测站', 'Stations'), w * 0.92, h * 0.95, h * 0.055, '#d7dce4', 700, 'center');
       } });
       Wb.worker(-5.6, -0.4, 0, [[-0.7, D.opA], [0.7, null]], { w: 3.0, pc: 'plant', two: 'chart', color: '#3b4a5f' });
       Wb.worker(-1.0, -0.4, 0, [[-0.7, null], [0.7, D.opB]], { w: 3.0, pc: 'cctv', two: 'plant', color: '#3b4a5f' });
@@ -3166,10 +3181,10 @@ export const LAYOUTS = {
     // the middle watches over everyone's money, day and night.
     size: [44, 34], door: 0, wall: '#f2ece0', outer: 'plain', accent: '#d39a12',
     rooms: [
-      ['金库', -21.6, -16.6, -14.0, -10.6, 'none', ''],
-      ['银行大厅', -22, 7, 11, 17, 'stone', '#ebe5d8'], ['理财咨询室', 11, 7, 22, 17, 'carpet', '#c7b697'],
-      ['现金中心', -22, -4, -11, 7, 'tile', '#dfe3e8'], ['反诈中心', -11, -4, 11, 7, 'carpet', '#44546a'], ['贷款部', 11, -4, 22, 7, 'carpet', '#b5c0c7'],
-      ['金库区', -22, -17, -8, -4, 'stone', '#c9ccd2'], ['交易室', -8, -17, 15, -4, 'carpet', '#3d4a5a'], ['会计部', 15, -17, 22, -4, 'wood', '#b48a5e'],
+      [LL('金库', 'Vault'), -21.6, -16.6, -14.0, -10.6, 'none', ''],
+      [LL('银行大厅', 'Banking Hall'), -22, 7, 11, 17, 'stone', '#ebe5d8'], [LL('理财咨询室', 'Money Advice Room'), 11, 7, 22, 17, 'carpet', '#c7b697'],
+      [LL('现金中心', 'Cash Centre'), -22, -4, -11, 7, 'tile', '#dfe3e8'], [LL('反诈中心', 'Anti-Scam Centre'), -11, -4, 11, 7, 'carpet', '#44546a'], [LL('贷款部', 'Loans'), 11, -4, 22, 7, 'carpet', '#b5c0c7'],
+      [LL('金库区', 'Vault Area'), -22, -17, -8, -4, 'stone', '#c9ccd2'], [LL('交易室', 'Trading Room'), -8, -17, 15, -4, 'carpet', '#3d4a5a'], [LL('会计部', 'Accounts'), 15, -17, 22, -4, 'wood', '#b48a5e'],
     ],
     walls: [
       [-22, 7, 22, 7, -12.8, 0, 16.5], [11, 7, 11, 17, 12], [-11, -4, -11, 7, 1.5], [11, -4, 11, 7, 1.5],
@@ -3180,7 +3195,7 @@ export const LAYOUTS = {
       const Bk = bankBits(K), tx = Bk.text, NOTE = Bk.NOTE;
       const step = (x, z, text, bg, ry = 0, y = 2.8) => K.board(x, y, z, { ry, w: 3.2, h: 0.5, text, bg, fg: '#ffffff' });
       const C = ['#d39a12', '#2a7de1', '#2a9d8f', '#6b7a8f', '#8f5fd3', '#4f9d5a', '#e8694f', '#c0457a'];
-      const NAMES = ['取号', '存钱', '点钞', '金库', '投资', '对账', '贷款', '利息'];
+      const NAMES = [LL('取号', 'Queue'), LL('存钱', 'Deposit'), LL('点钞', 'Count'), LL('金库', 'Vault'), LL('投资', 'Invest'), LL('对账', 'Check'), LL('贷款', 'Lend'), LL('利息', 'Interest')];
       const D = {
         guard: { skin: 2, hair: 'short', hairColor: 0, outfit: '#e9eef4', pants: '#1f2d4d', head: 'peak', hat: '#1f2d4d', vest: '#1f2d4d', hold: 'walkie' },
         tellerA: { skin: 1, hair: 'bun', hairColor: 0, outfit: '#ffffff', pants: '#1f3b73', jacket: '#1f3b73' },
@@ -3231,9 +3246,9 @@ export const LAYOUTS = {
       };
 
       // ---------- the hall: ① a queue number, ② the tellers, cash machines, a corner for young savers ----------
-      K.board(0, 2.75, 16.8, { ry: Math.PI, w: 4.6, h: 0.6, text: '莱佛士坊分行', bg: '#2b3a55', fg: '#ffd27a' });
+      K.board(0, 2.75, 16.8, { ry: Math.PI, w: 4.6, h: 0.6, text: LL('莱佛士坊分行', 'Raffles Place Branch'), bg: '#2b3a55', fg: '#ffd27a' });
       Bk.kiosk(-3.0, 12.4, 0);
-      Bk.stand(-3.0, 11.95, 0, '① 取号 · 告诉大堂经理办什么', C[0]);
+      Bk.stand(-3.0, 11.95, 0, LL('① 取号 · 告诉大堂经理办什么', '① Queue Number · Say What You Need'), C[0]);
       Bk.stander(-2.4, 15.5, Math.PI - 0.5, D.guard, { arms: -0.2 });
       // the counters, glass on top, a number over each window; the tellers face the hall
       K.counter(-18.05, 9.5, { w: 6.5, d: 0.9, color: '#e9dcc0', band: '#d39a12', glass: true });
@@ -3249,8 +3264,8 @@ export const LAYOUTS = {
       Bk.stander(-20.2, 10.45, Math.PI, D.passbook, { arms: -0.5, nod: 0.1 });
       Bk.stander(-16.1, 10.5, Math.PI, D.mum, { arms: -0.45 });
       Bk.stander(-15.3, 10.75, Math.PI - 0.4, D.girl, { arms: -0.2, nod: -0.2 });
-      step(-18.05, 7.14, '② 柜台 · 把钱存进银行', C[1]);
-      K.board(-18.05, 2.15, 7.14, { w: 3.0, h: 0.6, glow: 0.35, draw: queue('请 A023 号', '到 2 号柜台') });
+      step(-18.05, 7.14, LL('② 柜台 · 把钱存进银行', '② Counter · Put Money in the Bank'), C[1]);
+      K.board(-18.05, 2.15, 7.14, { w: 3.0, h: 0.6, glow: 0.35, draw: queue(LL('请 A023 号', 'Number A023'), LL('到 2 号柜台', 'Go to Counter 2')) });
       // waiting seats, a sofa, leaflets, the savings tip of the day
       { const g = K.seats(-10.2, 12.6, { n: 5, ry: -H, color: '#b48a5e' }); seatPerson(g, -1.24, 0, D.lady, { arms: -0.7, nod: 0.25 }, 0.5, -0.205); seatPerson(g, 0.62, 0, D.gramp, { arms: -0.8, nod: 0.3 }, 0.5, -0.205); }
       K.seats(-8.0, 12.6, { n: 5, ry: -H, color: '#b48a5e' });
@@ -3258,48 +3273,48 @@ export const LAYOUTS = {
       K.shelf(-15.6, 16.6, { w: 1.4, h: 1.5, d: 0.4, ry: Math.PI, fill: 'files', color: '#e9dcc0' });
       K.board(-21.86, 2.0, 12.4, { ry: H, w: 3.6, h: 1.5, glow: 0.3, draw: (x, w, h) => {
         x.fillStyle = '#16233a'; x.fillRect(0, 0, w, h);
-        tx(x, '今日储蓄小贴士', w * 0.06, h * 0.25, h * 0.16, '#ffd27a', 900);
-        tx(x, '先存一点，再花一点', w * 0.06, h * 0.55, h * 0.12, '#ffffff', 700);
-        tx(x, '还要分享一点', w * 0.06, h * 0.8, h * 0.12, '#ffffff', 700);
+        tx(x, LL('今日储蓄小贴士', "Today's Saving Tip"), w * 0.06, h * 0.25, h * 0.16, '#ffd27a', 900);
+        tx(x, LL('先存一点，再花一点', 'Save some, then spend some'), w * 0.06, h * 0.55, h * 0.12, '#ffffff', 700);
+        tx(x, LL('还要分享一点', 'And share some too'), w * 0.06, h * 0.8, h * 0.12, '#ffffff', 700);
       } });
       K.plant(-21.3, 16.3); K.plant(-13.4, 16.3); K.plant(10.3, 16.3); K.plant(10.3, 7.7);
       // the cash machines by the door
       for (const x of [4.0, 5.6, 7.2]) Bk.atm(x, 16.5, Math.PI);
-      K.board(5.6, 2.75, 16.86, { ry: Math.PI, w: 3.4, h: 0.45, text: '自助银行 · 24 小时', bg: '#2b3a55', fg: '#ffffff' });
+      K.board(5.6, 2.75, 16.86, { ry: Math.PI, w: 3.4, h: 0.45, text: LL('自助银行 · 24 小时', 'Self-Service · 24 Hours'), bg: '#2b3a55', fg: '#ffffff' });
       Bk.stander(5.6, 15.65, 0, D.atm, { arms: -0.9, nod: 0.25 });
       // the young savers' corner: a giant piggy bank and three jars for pocket money
       K.rug(6.6, 11.3, 5.0, 3.2, '#f6e7c8');
       K.table(6.4, 11.0, { w: 1.8, d: 0.7, h: 0.62, color: '#fbf3df', items: (g, h) => {
-        [['存钱', '#4f9d5a', 0.2], ['花钱', '#2a7de1', 0.09], ['分享', '#e85d9a', 0.13]].forEach(([s, c, f], i) => {
+        [[LL('存钱', 'Save'), '#4f9d5a', 0.2], [LL('花钱', 'Spend'), '#2a7de1', 0.09], [LL('分享', 'Share'), '#e85d9a', 0.13]].forEach(([s, c, f], i) => {
           const jx = -0.55 + i * 0.55;
           K.P(g, cyl(0.15, 0.15, f, 14), Bk.goldM, jx, h + f / 2, 0);
           K.P(g, cyl(0.17, 0.17, 0.34, 16), Bk.jarM, jx, h + 0.17, 0);
           K.P(g, cyl(0.18, 0.18, 0.04, 16), c, jx, h + 0.36, 0);
           sign(g, s, 0.3, 0.13, jx, h + 0.5, 0, { bg: c, fg: '#ffffff' });
         });
-        sign(g, '零花钱分三罐', 1.1, 0.2, 0, h - 0.18, 0.36, { bg: '#d39a12', fg: '#ffffff' });
+        sign(g, LL('零花钱分三罐', 'Pocket Money: 3 Jars'), 1.1, 0.2, 0, h - 0.18, 0.36, { bg: '#d39a12', fg: '#ffffff' });
       } });
       Bk.piggy(9.3, 9.7, -0.6, 1.3);
       // the poster of the whole journey
       Bk.poster(6.2, 7.85, 0, 4.4, 1.8, (x, w, h) => {
         x.fillStyle = '#fffaf0'; x.fillRect(0, 0, w, h);
-        tx(x, '一块钱的旅程', w / 2, h * 0.16, h * 0.12, '#8a5a00', 900, 'center');
-        tx(x, '存进银行的钱，会去哪里？', w / 2, h * 0.27, h * 0.065, '#5d6d7e', 700, 'center');
+        tx(x, LL('一块钱的旅程', "A Dollar's Journey"), w / 2, h * 0.16, h * 0.12, '#8a5a00', 900, 'center');
+        tx(x, LL('存进银行的钱，会去哪里？', 'Where does money in the bank go?'), w / 2, h * 0.27, h * 0.065, '#5d6d7e', 700, 'center');
         const cw = w / 8;
         NAMES.forEach((s, i) => {
           const cx = cw * (i + 0.5), cy = h * 0.47;
           x.fillStyle = C[i]; x.beginPath(); x.arc(cx, cy, h * 0.09, 0, 7); x.fill();
           tx(x, String(i + 1), cx, cy + h * 0.035, h * 0.1, '#ffffff', 900, 'center');
-          tx(x, s, cx, h * 0.67, h * 0.075, '#2b3a55', 700, 'center');
+          tx(x, s, cx, h * 0.67, h * 0.075, '#2b3a55', 700, 'center', cw * 0.94);
           if (i < 7) { x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(cx + cw * 0.36, cy - h * 0.03); x.lineTo(cx + cw * 0.36 + h * 0.045, cy); x.lineTo(cx + cw * 0.36, cy + h * 0.03); x.fill(); }
         });
         x.strokeStyle = '#d39a12'; x.lineWidth = 4; x.setLineDash([10, 8]);
         x.beginPath(); x.moveTo(cw * 7.5, h * 0.73); x.lineTo(cw * 7.5, h * 0.8); x.lineTo(cw * 0.5, h * 0.8); x.lineTo(cw * 0.5, h * 0.73); x.stroke(); x.setLineDash([]);
-        tx(x, '钱慢慢长大，利息回到你手里', w / 2, h * 0.94, h * 0.075, '#8a5a00', 700, 'center');
+        tx(x, LL('钱慢慢长大，利息回到你手里', 'Money grows, and the interest comes back to you'), w / 2, h * 0.94, h * 0.075, '#8a5a00', 700, 'center');
       });
 
       // ---------- ③ the cash centre: cash arrives by armoured van, is counted, checked and bundled ----------
-      step(-20.3, -3.86, '③ 现金中心 · 点清楚、验真假', C[2]);
+      step(-20.3, -3.86, LL('③ 现金中心 · 点清楚、验真假', '③ Cash Centre · Count & Check'), C[2]);
       Bk.shutter(-21.86, 4.8, 2.8);
       Bk.trolley(-20.2, 4.5, 0.15);
       Bk.stander(-19.0, 5.7, -2.1, D.escortA, { arms: -0.3 });
@@ -3314,11 +3329,11 @@ export const LAYOUTS = {
       Bk.seat(-20.45, -0.7, H, D.countB, { arms: -1.0, nod: 0.35 });
       K.board(-21.86, 2.15, 0.2, { ry: H, w: 3.4, h: 0.95, draw: (x, w, h) => {
         x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
-        tx(x, '点钞三步', w / 2, h * 0.24, h * 0.17, '#2a9d8f', 900, 'center');
-        ['① 数清楚', '② 验真假', '③ 捆成扎'].forEach((s, i) => {
+        tx(x, LL('点钞三步', 'Counting in 3 Steps'), w / 2, h * 0.24, h * 0.17, '#2a9d8f', 900, 'center');
+        [LL('① 数清楚', '① Count'), LL('② 验真假', '② Check'), LL('③ 捆成扎', '③ Bundle')].forEach((s, i) => {
           const cx = w * (0.18 + i * 0.32);
           x.fillStyle = ['#e8f6f3', '#efeafc', '#fdf1dc'][i]; x.fillRect(cx - w * 0.14, h * 0.36, w * 0.28, h * 0.56);
-          tx(x, s, cx, h * 0.74, h * 0.16, '#2b3a55', 900, 'center');
+          tx(x, s, cx, h * 0.74, h * 0.16, '#2b3a55', 900, 'center', w * 0.27);
         });
       } });
       Bk.cassettes(-20.3, -3.6, 0, 2.6);
@@ -3326,23 +3341,24 @@ export const LAYOUTS = {
       Bk.cam(-21.75, 2.9, 6.7, 2.4);
 
       // ---------- ④ the vault: a strongroom you can walk into, its round door swung open ----------
-      step(-11.0, -16.86, '④ 金库 · 把钱安全锁好', C[3]);
+      step(-11.0, -16.86, LL('④ 金库 · 把钱安全锁好', '④ Vault · Lock It Up Safely'), C[3]);
       Bk.vault(-21.6, -14.0, -16.6, -10.6, -17.8, { sit: D.keeper2, stand: D.keeper });
       Bk.paint(-17.8, -10.1, 7.6, 0.1, '#f2c14b');
       { const g = K.desk(-11.0, -16.2, { w: 2.4, pc: 'cctv', two: 'cctv', color: '#c9ced6', chair: false }); const c = K.chairIn(g, 0, 0.81, Math.PI, '#3b4a5f'); seatPerson(c, 0, 0, D.watch, { arms: -0.8, nod: 0.1 }, 0.52); K.round(-11.0, -15.4, 0.3); }
       Bk.cam(-8.25, 2.9, -4.25, -2.4); Bk.cam(-21.75, 2.9, -4.25, 2.4);
 
       // ---------- ⑤ the trading room: prices from markets round the world; some of the bank's money is invested ----------
-      step(-5.6, -16.86, '⑤ 交易室 · 投资让钱长大', C[4]);
+      step(-5.6, -16.86, LL('⑤ 交易室 · 投资让钱长大', '⑤ Trading Room · Investing Grows Money'), C[4]);
       K.board(3.6, 1.75, -16.86, { w: 13.6, h: 1.7, glow: 0.45, draw: (x, w, h) => {
         x.fillStyle = '#0f1b2a'; x.fillRect(0, 0, w, h);
         x.fillStyle = '#16263a'; x.fillRect(0, 0, w, h * 0.22);
-        [['航运', 1.2], ['科技', -0.4], ['银行', 0.8], ['地产', 0.3], ['食品', 0.5], ['能源', -1.1], ['医疗', 0.6], ['零售', -0.2], ['电信', 0.4]].forEach(([s, p], i) => {
+        [[LL('航运', 'Shipping'), 1.2], [LL('科技', 'Tech'), -0.4], [LL('银行', 'Banks'), 0.8], [LL('地产', 'Property'), 0.3], [LL('食品', 'Food'), 0.5], [LL('能源', 'Energy'), -1.1], [LL('医疗', 'Health'), 0.6], [LL('零售', 'Retail'), -0.2], [LL('电信', 'Telecom'), 0.4]].forEach(([s, p], i) => {
           const px = w * 0.012 + i * w / 9;
           tx(x, s, px, h * 0.155, h * 0.1, '#d7dce4', 700);
-          tx(x, `${p > 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%`, px + h * 0.24, h * 0.155, h * 0.1, p > 0 ? '#5fd38d' : '#ff7a6b', 900);
+          // the change sits just after the market's name, however long the name is
+          tx(x, `${p > 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(1)}%`, px + Math.max(h * 0.24, x.measureText(s).width + h * 0.04), h * 0.155, h * 0.1, p > 0 ? '#5fd38d' : '#ff7a6b', 900);
         });
-        [['股票', '#5fd38d', 3], ['债券', '#7fd1ff', 7], ['外汇 · 新元', '#ffd27a', 11]].forEach(([s, c, seed], k) => {
+        [[LL('股票', 'Stocks'), '#5fd38d', 3], [LL('债券', 'Bonds'), '#7fd1ff', 7], [LL('外汇 · 新元', 'Currency · SGD'), '#ffd27a', 11]].forEach(([s, c, seed], k) => {
           const x0 = w * (0.015 + k * 0.25), y0 = h * 0.3, cw = w * 0.23, ch = h * 0.64, r = seeded(seed);
           x.strokeStyle = '#25384f'; x.lineWidth = 2; x.strokeRect(x0, y0, cw, ch);
           tx(x, s, x0 + h * 0.05, y0 + h * 0.11, h * 0.08, '#d7dce4', 700);
@@ -3353,12 +3369,12 @@ export const LAYOUTS = {
         });
         const px = w * 0.77;
         x.fillStyle = '#16263a'; x.fillRect(px, h * 0.3, w * 0.215, h * 0.64);
-        tx(x, '投资小规则', px + w * 0.107, h * 0.44, h * 0.09, '#ffd27a', 900, 'center');
-        ['先研究，再决定', '分开放，别放一起', '会赚，也会亏'].forEach((s, i) => tx(x, s, px + w * 0.107, h * (0.6 + i * 0.12), h * 0.075, '#ffffff', 700, 'center'));
+        tx(x, LL('投资小规则', 'Investing Rules'), px + w * 0.107, h * 0.44, h * 0.09, '#ffd27a', 900, 'center');
+        [LL('先研究，再决定', 'Study first, then decide'), LL('分开放，别放一起', 'Spread it out'), LL('会赚，也会亏', 'You can gain or lose')].forEach((s, i) => tx(x, s, px + w * 0.107, h * (0.6 + i * 0.12), h * 0.075, '#ffffff', 700, 'center', w * 0.2));
       } });
       K.board(3.6, 2.92, -16.86, { w: 8.0, h: 0.46, glow: 0.2, draw: (x, w, h) => {
         x.fillStyle = '#16263a'; x.fillRect(0, 0, w, h);
-        [['新加坡', 10], ['东京', 11], ['伦敦', 2], ['纽约', 21]].forEach(([s, hh], i) => {
+        [[LL('新加坡', 'Singapore'), 10], [LL('东京', 'Tokyo'), 11], [LL('伦敦', 'London'), 2], [LL('纽约', 'New York'), 21]].forEach(([s, hh], i) => {
           const cx = w * (0.05 + i * 0.25), cy = h / 2, r = h * 0.38, a = (hh % 12) / 12 * 6.283 - H;
           x.fillStyle = '#ffffff'; x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fill();
           x.strokeStyle = '#2b3a55'; x.lineWidth = 3; x.beginPath();
@@ -3371,21 +3387,21 @@ export const LAYOUTS = {
         [-4.0, -9.4, [[-0.7, null], [0.7, D.trD]]], [0.2, -9.4, [[-0.7, null], [0.7, null]]], [4.4, -9.4, [[-0.7, D.trE], [0.7, null]]], [8.6, -9.4, [[-0.7, null], [0.7, D.trF]]],
       ].forEach(([x, z, seats], i) => Bk.worker(x, z, 0, seats, { w: 3.0, pc: i % 2 ? 'ticker' : 'chart', two: i % 2 ? 'chart' : 'ticker', color: '#2b3a4f', chair: '#5a6a7f' }));
       Bk.stander(12.0, -14.8, Math.PI, D.trG, { arms: -0.4, nod: -0.1 });
-      K.board(14.86, 1.9, -6.0, { ry: -H, w: 3.0, h: 0.6, text: '别把鸡蛋放在同一个篮子里', bg: C[4], fg: '#ffffff' });
+      K.board(14.86, 1.9, -6.0, { ry: -H, w: 3.0, h: 0.6, text: LL('别把鸡蛋放在同一个篮子里', "Don't Put All Your Eggs in One Basket"), bg: C[4], fg: '#ffffff' });
       K.plant(-7.3, -4.7); K.plant(14.3, -4.7);
 
       // ---------- ⑥ the accounts: every dollar in and out is written down, and at the end of the day it must add up ----------
-      step(18.5, -16.86, '⑥ 会计部 · 每一笔都要对得上', C[5]);
+      step(18.5, -16.86, LL('⑥ 会计部 · 每一笔都要对得上', '⑥ Accounts · Every Dollar Must Match'), C[5]);
       K.board(18.5, 1.65, -16.86, { w: 3.8, h: 1.4, draw: (x, w, h) => {
         x.fillStyle = '#fbf7ec'; x.fillRect(0, 0, w, h);
-        tx(x, '今日对账', w / 2, h * 0.17, h * 0.12, '#4f7a3a', 900, 'center');
-        [['账本上的钱', '$ 3,560,200', '#2a7de1'], ['金库里点到的钱', '$ 3,560,200', '#e8694f']].forEach(([a, b, c], i) => {
+        tx(x, LL('今日对账', "Today's Check"), w / 2, h * 0.17, h * 0.12, '#4f7a3a', 900, 'center');
+        [[LL('账本上的钱', 'In the books'), '$ 3,560,200', '#2a7de1'], [LL('金库里点到的钱', 'Counted in the vault'), '$ 3,560,200', '#e8694f']].forEach(([a, b, c], i) => {
           const y = h * (0.38 + i * 0.18);
-          tx(x, a, w * 0.07, y, h * 0.085, c, 900); tx(x, b, w * 0.93, y, h * 0.085, '#2b3a55', 700, 'right');
+          tx(x, a, w * 0.07, y, h * 0.085, c, 900, 'left', w * 0.5); tx(x, b, w * 0.93, y, h * 0.085, '#2b3a55', 700, 'right', w * 0.34);
         });
         x.strokeStyle = '#9aa3ad'; x.lineWidth = 2; x.beginPath(); x.moveTo(w * 0.06, h * 0.64); x.lineTo(w * 0.94, h * 0.64); x.stroke();
-        tx(x, '每一笔：从哪里来，到哪里去', w / 2, h * 0.76, h * 0.07, '#5d6d7e', 700, 'center');
-        tx(x, '✓ 对上了！', w / 2, h * 0.93, h * 0.12, '#4f9d5a', 900, 'center');
+        tx(x, LL('每一笔：从哪里来，到哪里去', 'Every dollar: where from, where to'), w / 2, h * 0.76, h * 0.07, '#5d6d7e', 700, 'center');
+        tx(x, LL('✓ 对上了！', '✓ It matches!'), w / 2, h * 0.93, h * 0.12, '#4f9d5a', 900, 'center');
       } });
       Bk.worker(17.0, -14.4, 0, [[0, D.accA, { arms: -1.0, nod: 0.3 }]], { w: 1.6, pc: 'chart', color: '#e2d3b8', items: g => {
         K.P(g, box(0.3, 0.03, 0.22), '#2f6b4a', -0.5, 0.805, 0.15); K.P(g, box(0.14, 0.02, 0.2), '#3b3f4a', 0.55, 0.8, 0.15);
@@ -3395,7 +3411,7 @@ export const LAYOUTS = {
       K.table(18.0, -8.6, { w: 1.8, d: 1.0, color: '#7a5a3c', items: (g, h) => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6), drawMat(108, 72, (x, w, hh) => {
           x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, hh);
-          tx(x, '社区活动预算', w / 2, hh * 0.2, hh * 0.15, '#4f7a3a', 900, 'center');
+          tx(x, LL('社区活动预算', 'Event Budget'), w / 2, hh * 0.2, hh * 0.15, '#4f7a3a', 900, 'center');
           x.fillStyle = '#c9ced6'; for (let i = 0; i < 4; i++) x.fillRect(w * 0.1, hh * (0.34 + i * 0.15), w * 0.8, 2);
         }));
         m.rotation.x = -H; m.position.set(-0.2, h + 0.035, 0); g.add(m);
@@ -3405,7 +3421,7 @@ export const LAYOUTS = {
       Bk.cam(21.75, 2.9, -16.75, -0.8);
 
       // ---------- ⑦ loans: savings are lent to people who need them, and paid back with interest ----------
-      step(21.86, 1.5, '⑦ 贷款部 · 借给需要的人', C[6], -H);
+      step(21.86, 1.5, LL('⑦ 贷款部 · 借给需要的人', '⑦ Loans · Lending to Those Who Need It'), C[6], -H);
       {
         // a young couple borrowing to buy their first flat
         const g = K.desk(14.4, -0.8, { w: 1.8, pc: false, color: '#e2d3b8', chair: false, items: g => {
@@ -3418,7 +3434,7 @@ export const LAYOUTS = {
         seatPerson(K.chairIn(g, -0.38, -0.81, 0, '#b48a5e'), 0, 0, D.husband, { arms: -0.7, turn: 0.15 }, 0.52);
         seatPerson(K.chairIn(g, 0.38, -0.81, 0, '#b48a5e'), 0, 0, D.wife, { arms: -0.7, turn: -0.15 }, 0.52);
         K.round(14.4, 0.0, 0.3); K.round(14.02, -1.6, 0.3); K.round(14.78, -1.6, 0.3);
-        sign(K.at(14.4, -0.8), '组屋贷款', 0.56, 0.14, 0.1, 0.87, -0.32, { ry: Math.PI, bg: '#2a9d8f', fg: '#ffffff' });
+        sign(K.at(14.4, -0.8), LL('组屋贷款', 'HDB Loan'), 0.56, 0.14, 0.1, 0.87, -0.32, { ry: Math.PI, bg: '#2a9d8f', fg: '#ffffff' });
       }
       {
         // a hawker borrowing to open a second stall; the loan officer stands by
@@ -3432,12 +3448,12 @@ export const LAYOUTS = {
         K.chairIn(g, 0, 0.81, Math.PI, '#2a9d8f');
         seatPerson(K.chairIn(g, 0, -0.81, 0, '#b48a5e'), 0, 0, D.hawker, { arms: -0.7, nod: 0.1 }, 0.52);
         K.round(14.4, 4.4, 0.3); K.round(14.4, 2.8, 0.3);
-        sign(K.at(14.4, 3.6), '小生意贷款', 0.64, 0.14, 0.15, 0.87, -0.32, { ry: Math.PI, bg: '#2a9d8f', fg: '#ffffff' });
+        sign(K.at(14.4, 3.6), LL('小生意贷款', 'Small Business Loan'), 0.64, 0.14, 0.15, 0.87, -0.32, { ry: Math.PI, bg: '#2a9d8f', fg: '#ffffff' });
       }
       K.plant(21.3, 6.3); K.plant(11.7, -3.3);
 
       // ---------- ⑧ the planners: needs and wants, saving, interest, insurance ----------
-      step(16.5, 16.86, '⑧ 理财咨询 · 利息回到你手里', C[7], Math.PI);
+      step(16.5, 16.86, LL('⑧ 理财咨询 · 利息回到你手里', '⑧ Money Advice · Interest Comes Back to You'), C[7], Math.PI);
       K.table(13.8, 14.6, { r: 0.75, color: '#fbfaf6', items: (g, h) => {
         K.P(g, box(0.3, 0.005, 0.22), '#ffffff', -0.15, h + 0.035, 0.1, { ry: 0.3 });
         K.P(g, box(0.24, 0.015, 0.17), '#2b2f3a', 0.2, h + 0.04, -0.2, { ry: -0.4 });
@@ -3454,13 +3470,13 @@ export const LAYOUTS = {
       K.table(19.8, 9.0, { w: 1.0, d: 1.6, h: 0.8, color: '#fbfaf6', items: (g, h) => {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 0.9), drawMat(336, 216, (x, w, hh) => {
           x.fillStyle = '#fbfaf6'; x.fillRect(0, 0, w, hh);
-          [['需要', '#4f9d5a', ['午餐', '课本', '车费', '雨伞']], ['想要', '#e8694f', ['玩具', '糖果', '游戏', '贴纸']]].forEach(([t, c, items], k) => {
+          [[LL('需要', 'Needs'), '#4f9d5a', [LL('午餐', 'Lunch'), LL('课本', 'Books'), LL('车费', 'Bus fare'), LL('雨伞', 'Umbrella')]], [LL('想要', 'Wants'), '#e8694f', [LL('玩具', 'Toys'), LL('糖果', 'Sweets'), LL('游戏', 'Games'), LL('贴纸', 'Stickers')]]].forEach(([t, c, items], k) => {
             const cx = w * (0.25 + k * 0.5);
             tx(x, t, cx, hh * 0.17, hh * 0.13, c, 900, 'center');
             items.forEach((s, i) => {
               const px = cx + (i % 2 ? 0.01 : -0.21) * w, py = hh * (0.26 + Math.floor(i / 2) * 0.36);
               x.fillStyle = c; x.fillRect(px, py, w * 0.2, hh * 0.3);
-              tx(x, s, px + w * 0.1, py + hh * 0.19, hh * 0.11, '#ffffff', 700, 'center');
+              tx(x, s, px + w * 0.1, py + hh * 0.19, hh * 0.11, '#ffffff', 700, 'center', w * 0.19);
             });
           });
         }));
@@ -3468,36 +3484,36 @@ export const LAYOUTS = {
       } });
       K.board(21.86, 1.9, 14.6, { ry: -H, w: 2.4, h: 1.4, draw: (x, w, h) => {
         x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
-        tx(x, '存钱目标：脚踏车 $120', w / 2, h * 0.18, h * 0.1, '#8a5a00', 900, 'center');
+        tx(x, LL('存钱目标：脚踏车 $120', 'Saving for: a bicycle, $120'), w / 2, h * 0.18, h * 0.1, '#8a5a00', 900, 'center');
         for (let i = 0; i < 12; i++) { x.fillStyle = i < 9 ? '#4f9d5a' : '#e9eef0'; x.fillRect(w * (0.08 + i * 0.07), h * 0.32, w * 0.06, h * 0.32); }
-        tx(x, '已存 $90 · 还差 $30', w / 2, h * 0.78, h * 0.09, '#2b3a55', 700, 'center');
-        tx(x, '每周存 $10，12 周就够啦', w / 2, h * 0.93, h * 0.075, '#5d6d7e', 700, 'center');
+        tx(x, LL('已存 $90 · 还差 $30', 'Saved $90 · $30 to go'), w / 2, h * 0.78, h * 0.09, '#2b3a55', 700, 'center');
+        tx(x, LL('每周存 $10，12 周就够啦', 'Save $10 a week: enough in 12 weeks!'), w / 2, h * 0.93, h * 0.075, '#5d6d7e', 700, 'center');
       } });
       K.plant(11.7, 16.3); K.plant(21.3, 7.7);
 
       // ---------- the anti-scam centre in the middle: it watches every transfer, day and night ----------
       K.board(-2.0, 1.75, -3.86, { w: 9.6, h: 2.6, glow: 0.45, draw: (x, w, h) => {
         x.fillStyle = '#101c2e'; x.fillRect(0, 0, w, h);
-        tx(x, '反诈监控中心 · 24 小时守护大家的钱', w * 0.02, h * 0.12, h * 0.075, '#ffd27a', 900);
-        tx(x, '● 系统正常', w * 0.98, h * 0.12, h * 0.06, '#5fd38d', 700, 'right');
+        tx(x, LL('反诈监控中心 · 24 小时守护大家的钱', 'Anti-Scam Centre · Guarding Your Money 24/7'), w * 0.02, h * 0.12, h * 0.075, '#ffd27a', 900);
+        tx(x, LL('● 系统正常', '● All normal'), w * 0.98, h * 0.12, h * 0.06, '#5fd38d', 700, 'right');
         x.fillStyle = '#1f3a4f'; x.beginPath(); x.ellipse(w * 0.16, h * 0.58, w * 0.13, h * 0.3, 0, 0, 7); x.fill();
         const r = seeded(5);
         for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = Math.sqrt(r()); x.fillStyle = i % 4 ? '#5fd38d' : '#ff5a4f'; x.beginPath(); x.arc(w * 0.16 + Math.cos(a) * d * w * 0.11, h * 0.58 + Math.sin(a) * d * h * 0.25, i % 4 ? h * 0.018 : h * 0.032, 0, 7); x.fill(); }
-        [['今天拦下的可疑转账', '37 笔', '#ff7a6b'], ['打电话提醒的市民', '128 位', '#ffd27a'], ['帮大家保住的钱', '$86,500', '#5fd38d']].forEach(([a, b, c], i) => {
+        [[LL('今天拦下的可疑转账', 'Suspicious transfers stopped'), LL('37 笔', '37'), '#ff7a6b'], [LL('打电话提醒的市民', 'People we phoned to warn'), LL('128 位', '128'), '#ffd27a'], [LL('帮大家保住的钱', 'Money kept safe'), '$86,500', '#5fd38d']].forEach(([a, b, c], i) => {
           const bx = w * 0.33, by = h * (0.22 + i * 0.255);
           x.fillStyle = '#1c2b40'; x.fillRect(bx, by, w * 0.28, h * 0.22);
-          tx(x, a, bx + w * 0.012, by + h * 0.075, h * 0.055, '#d7dce4', 700);
+          tx(x, a, bx + w * 0.012, by + h * 0.075, h * 0.055, '#d7dce4', 700, 'left', w * 0.26);
           tx(x, b, bx + w * 0.012, by + h * 0.18, h * 0.085, c, 900);
         });
-        tx(x, '最新提醒', w * 0.645, h * 0.27, h * 0.065, '#7fd1ff', 900);
-        ['假冒银行客服 · 已暂停转账', '“你中奖了” · 已打电话提醒', '网购骗局 · 已冻结账户', '假冒政府人员 · 已报警', '陌生人要验证码 · 已拦下'].forEach((s, i) => {
+        tx(x, LL('最新提醒', 'Latest Alerts'), w * 0.645, h * 0.27, h * 0.065, '#7fd1ff', 900);
+        [LL('假冒银行客服 · 已暂停转账', 'Fake bank staff · transfer paused'), LL('“你中奖了” · 已打电话提醒', '“You won a prize!” · we phoned'), LL('网购骗局 · 已冻结账户', 'Shopping scam · account frozen'), LL('假冒政府人员 · 已报警', 'Fake officials · police told'), LL('陌生人要验证码 · 已拦下', 'Stranger wanted OTP · blocked')].forEach((s, i) => {
           const y = h * (0.4 + i * 0.12);
           x.fillStyle = i < 2 ? '#ff5a4f' : '#e9a21f'; x.beginPath(); x.arc(w * 0.655, y - h * 0.02, h * 0.022, 0, 7); x.fill();
           tx(x, s, w * 0.675, y, h * 0.055, '#ffffff', 700);
         });
       } });
-      K.board(-8.9, 1.8, -3.86, { w: 2.8, h: 1.3, draw: warn('⚠ 小心骗局', '陌生电话要你转账？', '先挂断，告诉大人！', '#c0392b') });
-      K.board(9.8, 1.8, -3.86, { w: 1.8, h: 1.3, draw: warn('验证码', '不告诉任何人', '银行也不会问你要', '#e8694f') });
+      K.board(-8.9, 1.8, -3.86, { w: 2.8, h: 1.3, draw: warn(LL('⚠ 小心骗局', '⚠ Watch Out for Scams'), LL('陌生电话要你转账？', 'A stranger calls and asks for money?'), LL('先挂断，告诉大人！', 'Hang up and tell a grown-up!'), '#c0392b') });
+      K.board(9.8, 1.8, -3.86, { w: 1.8, h: 1.3, draw: warn(LL('验证码', 'OTP Codes'), LL('不告诉任何人', 'Never tell anyone'), LL('银行也不会问你要', 'Your bank will never ask'), '#e8694f') });
       Bk.worker(-5.6, -0.6, 0, [[-0.7, D.opA], [0.7, null]], { w: 3.0, pc: 'shield', two: 'map', color: '#3b4a5f' });
       Bk.worker(-1.0, -0.6, 0, [[-0.7, null], [0.7, D.opB]], { w: 3.0, pc: 'cctv', two: 'shield', color: '#3b4a5f' });
       Bk.worker(3.6, -0.6, 0, [[-0.7, D.opC], [0.7, null]], { w: 3.0, pc: 'chart', two: 'shield', color: '#3b4a5f' });
@@ -3509,15 +3525,15 @@ export const LAYOUTS = {
         const s = K.at(-8.4, 4.25);
         for (const sx of [-0.6, 0.6]) K.P(s, cyl(0.012, 0.012, 0.6, 4), '#8a9099', sx, 2.9, 0);
         K.P(s, box(1.5, 0.42, 0.05), '#c0392b', 0, 2.55, 0);
-        sign(s, '反诈热线', 1.4, 0.36, 0, 2.55, 0.03, { bg: '#c0392b', fg: '#ffffff' });
-        sign(s, '反诈热线', 1.4, 0.36, 0, 2.55, -0.03, { ry: Math.PI, bg: '#c0392b', fg: '#ffffff' });
+        sign(s, LL('反诈热线', 'Anti-Scam Helpline'), 1.4, 0.36, 0, 2.55, 0.03, { bg: '#c0392b', fg: '#ffffff' });
+        sign(s, LL('反诈热线', 'Anti-Scam Helpline'), 1.4, 0.36, 0, 2.55, -0.03, { ry: Math.PI, bg: '#c0392b', fg: '#ffffff' });
       }
       // where a phone call can be practised: an old phone and the question it asks
       K.table(5.4, 4.8, { w: 1.4, d: 0.8, h: 0.9, color: '#e9eef0', items: (g, h) => {
         K.P(g, box(0.3, 0.1, 0.22), '#c0392b', -0.3, h + 0.05, 0);
         K.P(g, box(0.34, 0.06, 0.08), '#c0392b', -0.3, h + 0.14, 0, { rz: 0.1 });
         K.screen(g, 'shield', 0.5, 0.32, 0.3, h + 0.28, 0, { rx: -0.2 });
-        sign(g, '接到这样的电话怎么办？', 1.3, 0.2, 0, h - 0.15, 0.41, { bg: '#c0392b', fg: '#ffffff' });
+        sign(g, LL('接到这样的电话怎么办？', 'What If You Get a Call Like This?'), 1.3, 0.2, 0, h - 0.15, 0.41, { bg: '#c0392b', fg: '#ffffff' });
       } });
       K.plant(-10.3, 6.3); K.plant(10.3, 6.4);
     },
@@ -3542,10 +3558,10 @@ export const LAYOUTS = {
     // relations asks how your stay was. The guest service centre in the middle keeps it all running, day and night.
     size: [44, 34], door: 0, wall: '#f4efe6', outer: 'plain', accent: '#3559b8',
     rooms: [
-      ['客房 1806', -21.6, -3.6, -14.4, 3.2, 'none', ''],
-      ['酒店大堂', -22, 7, 12, 17, 'stone', '#efe7d6'], ['宾客关系 · 退房', 12, 7, 22, 17, 'carpet', '#cdb9a0'],
-      ['18 楼客房', -22, -4, -10, 7, 'carpet', '#b7a6c6'], ['宾客服务中心', -10, -4, 10, 7, 'carpet', '#3d4a66'], ['顶楼泳池', 10, -4, 22, 7, 'tile', '#e3ecee'],
-      ['洗衣房', -22, -17, -9, -4, 'grid', '#d3dbde'], ['厨房', -9, -17, 3, -4, 'tile', '#dadad3'], ['工程部', 3, -17, 9, -4, 'grid', '#c9ced6'], ['宴会厅', 9, -17, 22, -4, 'carpet', '#8a2e3e'],
+      [LL('客房 1806', 'Room 1806'), -21.6, -3.6, -14.4, 3.2, 'none', ''],
+      [LL('酒店大堂', 'Hotel Lobby'), -22, 7, 12, 17, 'stone', '#efe7d6'], [LL('宾客关系 · 退房', 'Guest Relations · Check-out'), 12, 7, 22, 17, 'carpet', '#cdb9a0'],
+      [LL('18 楼客房', 'Level 18 Rooms'), -22, -4, -10, 7, 'carpet', '#b7a6c6'], [LL('宾客服务中心', 'Guest Service Centre'), -10, -4, 10, 7, 'carpet', '#3d4a66'], [LL('顶楼泳池', 'Rooftop Pool'), 10, -4, 22, 7, 'tile', '#e3ecee'],
+      [LL('洗衣房', 'Laundry'), -22, -17, -9, -4, 'grid', '#d3dbde'], [LL('厨房', 'Kitchen'), -9, -17, 3, -4, 'tile', '#dadad3'], [LL('工程部', 'Engineering'), 3, -17, 9, -4, 'grid', '#c9ced6'], [LL('宴会厅', 'Ballroom'), 9, -17, 22, -4, 'carpet', '#8a2e3e'],
     ],
     walls: [
       [-22, 7, 22, 7, -20, 0, 17], [12, 7, 12, 17, 12], [-10, -4, -10, 7, 1.5], [10, -4, 10, 7, 1.5],
@@ -3556,7 +3572,7 @@ export const LAYOUTS = {
       const HB = hotelBits(K), tx = HB.text;
       const step = (x, z, text, bg, ry = 0, y = 2.8) => K.board(x, y, z, { ry, w: 3.2, h: 0.5, text, bg, fg: '#ffffff' });
       const C = ['#8a2e3e', '#3559b8', '#2a9d8f', '#6b7a8f', '#e9a21f', '#c0457a', '#2a8fbf', '#5aac5f'];
-      const NAMES = ['抵达', '入住', '客房', '洗衣', '送餐', '宴会', '泳池', '退房'];
+      const NAMES = [LL('抵达', 'Arrive'), LL('入住', 'Check-in'), LL('客房', 'Rooms'), LL('洗衣', 'Laundry'), LL('送餐', 'Meals'), LL('宴会', 'Banquet'), LL('泳池', 'Pool'), LL('退房', 'Check-out')];
       const D = {
         door: { skin: 2, hair: 'short', hairColor: 0, outfit: '#ffffff', pants: '#1f2d4d', jacket: '#8a2e3e', head: 'peak', hat: '#8a2e3e' },
         bell: { skin: 1, hair: 'short', hairColor: 0, outfit: '#ffffff', pants: '#1f2d4d', vest: '#8a2e3e', head: 'peak', hat: '#8a2e3e' },
@@ -3610,14 +3626,21 @@ export const LAYOUTS = {
         const n = rows.length, gap = 0.68 / n;
         rows.forEach((r, i) => {
           const y = h * (0.36 + gap * (i + 0.55));
-          if (Array.isArray(r)) { tx(x, r[0], w * 0.06, y, h * Math.min(0.09, gap * 0.62), '#ffffff', 700); tx(x, r[1], w * 0.95, y, h * Math.min(0.09, gap * 0.62), r[2] || '#ffe9b0', 900, 'right'); }
+          if (Array.isArray(r)) {
+            // two columns: if both together are too wide (English), both get a smaller font
+            let fs = h * Math.min(0.09, gap * 0.62);
+            x.font = `900 ${fs}px ${FONT}`;
+            const wide = x.measureText(r[0]).width + x.measureText(r[1]).width;
+            if (wide > w * 0.83) fs *= w * 0.83 / wide;
+            tx(x, r[0], w * 0.06, y, fs, '#ffffff', 700); tx(x, r[1], w * 0.95, y, fs, r[2] || '#ffe9b0', 900, 'right');
+          }
           else tx(x, r, w * 0.06, y, h * Math.min(0.09, gap * 0.62), '#ffffff', 700);
         });
       };
 
       // ---------- the lobby: ① arrival at the door, ② check-in at the front desk ----------
-      K.board(0, 2.75, 16.8, { ry: Math.PI, w: 4.6, h: 0.6, text: '酒店大堂 · 欢迎光临', bg: '#1f2d4d', fg: '#ffe9b0' });
-      step(-4.4, 16.86, '① 抵达 · 门童帮忙拿行李', C[0], Math.PI);
+      K.board(0, 2.75, 16.8, { ry: Math.PI, w: 4.6, h: 0.6, text: LL('酒店大堂 · 欢迎光临', 'Hotel Lobby · Welcome'), bg: '#1f2d4d', fg: '#ffe9b0' });
+      step(-4.4, 16.86, LL('① 抵达 · 门童帮忙拿行李', '① Arrival · The Bellhop Takes Your Bags'), C[0], Math.PI);
       HB.stander(2.2, 15.6, -0.3, D.door, { arms: -0.3 });
       HB.trolley(5.2, 15.4, 0.25);
       HB.stander(6.4, 14.7, -1.1, D.bell, { arms: -0.6 });
@@ -3632,8 +3655,8 @@ export const LAYOUTS = {
       HB.stander(-15.2, 12.2, Math.PI, D.dad, { arms: -0.5, nod: 0.1 });
       HB.stander(-14.4, 12.5, Math.PI - 0.2, D.mum, { arms: -0.3 });
       HB.stander(-13.6, 12.8, Math.PI - 0.5, D.kid, { arms: -0.2, nod: -0.2 });
-      K.board(-12.5, 2.0, 7.14, { w: 5.6, h: 0.9, draw: (x, w, h) => { x.fillStyle = '#1f2d4d'; x.fillRect(0, 0, w, h); x.strokeStyle = '#d9b46a'; x.lineWidth = 6; x.strokeRect(10, 10, w - 20, h - 20); tx(x, '前台 · 入住与退房', w / 2, h * 0.64, h * 0.32, '#d9b46a', 900, 'center'); } });
-      step(-12.5, 7.14, '② 前台 · 办理入住，拿房卡', C[1], 0, 2.85);
+      K.board(-12.5, 2.0, 7.14, { w: 5.6, h: 0.9, draw: (x, w, h) => { x.fillStyle = '#1f2d4d'; x.fillRect(0, 0, w, h); x.strokeStyle = '#d9b46a'; x.lineWidth = 6; x.strokeRect(10, 10, w - 20, h - 20); tx(x, LL('前台 · 入住与退房', 'Front Desk · Check-in & Check-out'), w / 2, h * 0.64, h * 0.32, '#d9b46a', 900, 'center'); } });
+      step(-12.5, 7.14, LL('② 前台 · 办理入住，拿房卡', '② Front Desk · Check In, Get a Key Card'), C[1], 0, 2.85);
       // trees growing in the lobby, sofas, the poster of the whole stay
       HB.tree(-5.4, 12.2); HB.tree(5.0, 11.4);
       { const g = K.sofa(-7.6, 15.9, { ry: Math.PI, w: 2.4, color: '#d9b46a' }); seatPerson(g, -0.5, 0, D.reader, { arms: -0.8, nod: 0.3 }, 0.53, -0.25); seatPerson(g, 0.55, 0, D.phone, { arms: -0.9, nod: 0.35 }, 0.53, -0.25); }
@@ -3642,47 +3665,48 @@ export const LAYOUTS = {
       K.plant(-21.3, 16.3); K.plant(-10.6, 16.3); K.plant(-21.3, 7.8); K.plant(11.3, 7.8);
       HB.poster(-5.0, 8.0, 0, 4.4, 1.8, (x, w, h) => {
         x.fillStyle = '#fffaf0'; x.fillRect(0, 0, w, h);
-        tx(x, '一位客人的旅程', w / 2, h * 0.16, h * 0.12, '#1f2d4d', 900, 'center');
-        tx(x, '从进门到退房，有多少人在帮忙？', w / 2, h * 0.27, h * 0.065, '#5d6d7e', 700, 'center');
+        tx(x, LL('一位客人的旅程', "A Guest's Journey"), w / 2, h * 0.16, h * 0.12, '#1f2d4d', 900, 'center');
+        tx(x, LL('从进门到退房，有多少人在帮忙？', 'From arrival to check-out, how many people help?'), w / 2, h * 0.27, h * 0.065, '#5d6d7e', 700, 'center');
         const cw = w / 8;
         NAMES.forEach((s, i) => {
           const cx = cw * (i + 0.5), cy = h * 0.47;
           x.fillStyle = C[i]; x.beginPath(); x.arc(cx, cy, h * 0.09, 0, 7); x.fill();
           tx(x, String(i + 1), cx, cy + h * 0.035, h * 0.1, '#ffffff', 900, 'center');
-          tx(x, s, cx, h * 0.67, h * 0.075, '#1f2d4d', 700, 'center');
+          tx(x, s, cx, h * 0.67, h * 0.075, '#1f2d4d', 700, 'center', cw * 0.94);
           if (i < 7) { x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(cx + cw * 0.36, cy - h * 0.03); x.lineTo(cx + cw * 0.36 + h * 0.045, cy); x.lineTo(cx + cw * 0.36, cy + h * 0.03); x.fill(); }
         });
         x.strokeStyle = '#d9b46a'; x.lineWidth = 4; x.setLineDash([10, 8]);
         x.beginPath(); x.moveTo(cw * 7.5, h * 0.73); x.lineTo(cw * 7.5, h * 0.8); x.lineTo(cw * 0.5, h * 0.8); x.lineTo(cw * 0.5, h * 0.73); x.stroke(); x.setLineDash([]);
-        tx(x, '下次再来，旅程又从门口开始', w / 2, h * 0.94, h * 0.075, '#1f2d4d', 700, 'center');
+        tx(x, LL('下次再来，旅程又从门口开始', 'Next visit, the journey starts at the door again'), w / 2, h * 0.94, h * 0.075, '#1f2d4d', 700, 'center');
       });
       // the concierge: luggage, taxis and the best places to go
       K.counter(10.6, 15.3, { ry: -H, w: 2.4, d: 0.8, color: '#7a5a3c', top: '#efe7d6', band: '#d9b46a' });
-      K.board(11.86, 2.3, 15.3, { ry: -H, w: 2.6, h: 0.5, text: '礼宾部 · 行李 · 叫车 · 指路', bg: '#1f2d4d', fg: '#ffe9b0' });
+      K.board(11.86, 2.3, 15.3, { ry: -H, w: 2.6, h: 0.5, text: LL('礼宾部 · 行李 · 叫车 · 指路', 'Concierge · Bags · Taxis · Directions'), bg: '#1f2d4d', fg: '#ffe9b0' });
       K.board(4.4, 1.9, 16.86, { ry: Math.PI, w: 2.6, h: 1.4, draw: (x, w, h) => {
         x.fillStyle = '#9fd3e6'; x.fillRect(0, 0, w, h);
         x.fillStyle = '#7cc04a'; x.beginPath(); x.ellipse(w * 0.5, h * 0.58, w * 0.4, h * 0.3, 0, 0, 7); x.fill();
-        tx(x, '好去处', w * 0.05, h * 0.16, h * 0.12, '#1f2d4d', 900);
-        [['鱼尾狮', 0.52, 0.8], ['擎天树', 0.66, 0.72], ['牛车水', 0.38, 0.7], ['星耀樟宜', 0.78, 0.45], ['雨林', 0.4, 0.42]].forEach(([s, px, py]) => {
+        tx(x, LL('好去处', 'Places to Go'), w * 0.05, h * 0.16, h * 0.12, '#1f2d4d', 900);
+        [[LL('鱼尾狮', 'Merlion'), 0.52, 0.8], [LL('擎天树', 'Supertrees'), 0.66, 0.72], [LL('牛车水', 'Chinatown'), 0.38, 0.7], [LL('星耀樟宜', 'Jewel Changi'), 0.78, 0.45], [LL('雨林', 'Rainforest'), 0.4, 0.42]].forEach(([s, px, py]) => {
           x.fillStyle = '#c0392b'; x.beginPath(); x.arc(w * px, h * py, h * 0.03, 0, 7); x.fill();
-          tx(x, s, w * px, h * py - h * 0.05, h * 0.075, '#1f2d4d', 900, 'center');
+          tx(x, s, w * px, h * py - h * 0.05, h * 0.075, '#1f2d4d', 900, 'center', w * 0.3);
         });
       } });
 
       // ---------- ⑧ guest relations and check-out: how was your stay? ----------
       K.counter(17.2, 14.6, { w: 3.2, d: 0.9, color: '#3559b8', top: '#efe7d6', band: '#d9b46a' });
       K.monitor(K.at(17.9, 14.8), 0, 1.12, 0, 'chart', 0.36);
-      K.board(17.2, 2.3, 16.86, { ry: Math.PI, w: 4.0, h: 0.5, text: '宾客关系 · 退房', bg: '#3559b8', fg: '#ffffff' });
-      step(21.86, 9.6, '⑧ 退房 · 住得怎么样？', C[7], -H);
+      K.board(17.2, 2.3, 16.86, { ry: Math.PI, w: 4.0, h: 0.5, text: LL('宾客关系 · 退房', 'Guest Relations · Check-out'), bg: '#3559b8', fg: '#ffffff' });
+      step(21.86, 9.6, LL('⑧ 退房 · 住得怎么样？', '⑧ Check-out · How Was Your Stay?'), C[7], -H);
       K.board(21.86, 1.7, 13.4, { ry: -H, w: 4.4, h: 2.0, draw: (x, w, h) => {
         x.fillStyle = '#fffaf0'; x.fillRect(0, 0, w, h);
-        tx(x, '住得怎么样？', w * 0.05, h * 0.15, h * 0.11, '#1f2d4d', 900);
+        tx(x, LL('住得怎么样？', 'How Was Your Stay?'), w * 0.05, h * 0.15, h * 0.11, '#1f2d4d', 900);
         x.fillStyle = '#f2b632'; for (let i = 0; i < 5; i++) { const sx = w * (0.6 + i * 0.07), sy = h * 0.11; x.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? h * 0.025 : h * 0.06; x.lineTo(sx + Math.cos(a) * r, sy + Math.sin(a) * r); } x.fill(); }
-        [['床好舒服，一觉睡到天亮！', '#ffe08a'], ['谢谢丽娜阿姨，房间好干净', '#b8e3c9'], ['顶楼泳池太好玩了', '#bfe0f5'], ['早餐的叻沙好好吃', '#f9c6d0'], ['生日蛋糕是个大惊喜！', '#e1d2f5'], ['下次还要来！', '#ffd2a8']].forEach(([s, c], i) => {
+        [[LL('床好舒服，一觉睡到天亮！', 'Comfy bed, I slept all night!'), '#ffe08a'], [LL('谢谢丽娜阿姨，房间好干净', 'Thanks Auntie Lina, so clean!'), '#b8e3c9'], [LL('顶楼泳池太好玩了', 'The rooftop pool was so fun'), '#bfe0f5'], [LL('早餐的叻沙好好吃', 'Yummy laksa at breakfast'), '#f9c6d0'], [LL('生日蛋糕是个大惊喜！', 'The birthday cake was a surprise!'), '#e1d2f5'], [LL('下次还要来！', "We'll come again!"), '#ffd2a8']].forEach(([s, c], i) => {
           const nx = w * (0.04 + (i % 3) * 0.32), ny = h * (0.28 + Math.floor(i / 3) * 0.36);
           x.save(); x.translate(nx + w * 0.14, ny + h * 0.15); x.rotate((i % 2 ? 1 : -1) * 0.04);
           x.fillStyle = c; x.fillRect(-w * 0.14, -h * 0.15, w * 0.28, h * 0.3);
-          tx(x, s.slice(0, 7), 0, -h * 0.02, h * 0.07, '#2b2f3a', 700, 'center'); if (s.length > 7) tx(x, s.slice(7), 0, h * 0.08, h * 0.07, '#2b2f3a', 700, 'center');
+          const [l1, l2] = twoLines(s, 7);
+          tx(x, l1, 0, -h * 0.02, h * 0.07, '#2b2f3a', 700, 'center', w * 0.26); if (l2) tx(x, l2, 0, h * 0.08, h * 0.07, '#2b2f3a', 700, 'center', w * 0.26);
           x.restore();
         });
       } });
@@ -3702,15 +3726,15 @@ export const LAYOUTS = {
       // ---------- ③ the 18th floor: room 1806, which the housekeeper is getting ready ----------
       HB.suite(-21.6, -14.4, -3.6, 3.2, -18.0, D.vac);
       HB.hkCart(-15.6, 3.85, 0);
-      step(-15.6, 3.24, '③ 客房 · 每天打扫、铺床', C[2], 0, 2.2);
+      step(-15.6, 3.24, LL('③ 客房 · 每天打扫、铺床', '③ Rooms · Cleaned and Beds Made Daily'), C[2], 0, 2.2);
       HB.lift(-15.0, 6.86, Math.PI, '18'); HB.lift(-12.6, 6.86, Math.PI, '18');
       K.rug(-16.2, 5.1, 10.8, 2.4, '#8a6a9a'); K.rug(-12.2, 1.4, 3.4, 9.6, '#8a6a9a');
 
       // ---------- the guest service centre in the middle: every request, every department, day and night ----------
       K.board(0, 1.75, -3.86, { w: 9.6, h: 2.6, glow: 0.45, draw: (x, w, h) => {
         x.fillStyle = '#101c2e'; x.fillRect(0, 0, w, h);
-        tx(x, '宾客服务中心 · 酒店 24 小时不打烊', w * 0.02, h * 0.12, h * 0.075, '#ffe9b0', 900);
-        tx(x, '● 一切正常', w * 0.98, h * 0.12, h * 0.06, '#5fd38d', 700, 'right');
+        tx(x, LL('宾客服务中心 · 酒店 24 小时不打烊', 'Guest Service Centre · Open 24 Hours'), w * 0.02, h * 0.12, h * 0.075, '#ffe9b0', 900);
+        tx(x, LL('● 一切正常', '● All good'), w * 0.98, h * 0.12, h * 0.06, '#5fd38d', 700, 'right');
         // three towers, every window a room: blue = guests in, green = ready, orange = being cleaned
         const r = seeded(9), top = h * 0.24, th = h * 0.66;
         x.fillStyle = '#7fd1ff'; x.fillRect(w * 0.025, h * 0.205, w * 0.27, h * 0.03);
@@ -3719,19 +3743,19 @@ export const LAYOUTS = {
           x.fillStyle = '#1f3a4f'; x.fillRect(bx, top, bw, th);
           for (let f = 0; f < 14; f++) for (let c = 0; c < 4; c++) { const v = r(); x.fillStyle = v < 0.72 ? '#4d8ff0' : v < 0.88 ? '#5fd38d' : '#ffb35c'; x.fillRect(bx + 3 + c * (bw - 6) / 4, top + 4 + f * (th - 8) / 14, (bw - 6) / 4 - 3, (th - 8) / 14 - 3); }
         }
-        [['有客人', '#4d8ff0'], ['可入住', '#5fd38d'], ['打扫中', '#ffb35c']].forEach(([s, c], i) => { x.fillStyle = c; x.fillRect(w * (0.03 + i * 0.095), h * 0.935, h * 0.04, h * 0.04); tx(x, s, w * (0.03 + i * 0.095) + h * 0.06, h * 0.97, h * 0.05, '#d7dce4', 700); });
-        [['今天入住的客人', '1,286 位', '#ffd27a'], ['今晚的宴会', '2 场', '#7fd1ff'], ['正在处理的请求', '3 个', '#ff7a6b']].forEach(([a, b, c], i) => {
+        [[LL('有客人', 'Guests in'), '#4d8ff0'], [LL('可入住', 'Ready'), '#5fd38d'], [LL('打扫中', 'Cleaning'), '#ffb35c']].forEach(([s, c], i) => { x.fillStyle = c; x.fillRect(w * (0.03 + i * 0.095), h * 0.935, h * 0.04, h * 0.04); tx(x, s, w * (0.03 + i * 0.095) + h * 0.06, h * 0.97, h * 0.05, '#d7dce4', 700, 'left', w * 0.095 - h * 0.07); });
+        [[LL('今天入住的客人', 'Guests checked in today'), LL('1,286 位', '1,286'), '#ffd27a'], [LL('今晚的宴会', 'Banquets tonight'), LL('2 场', '2'), '#7fd1ff'], [LL('正在处理的请求', 'Requests being handled'), LL('3 个', '3'), '#ff7a6b']].forEach(([a, b, c], i) => {
           const bx = w * 0.33, by = h * (0.22 + i * 0.255);
           x.fillStyle = '#1c2b40'; x.fillRect(bx, by, w * 0.28, h * 0.22);
-          tx(x, a, bx + w * 0.012, by + h * 0.075, h * 0.055, '#d7dce4', 700);
+          tx(x, a, bx + w * 0.012, by + h * 0.075, h * 0.055, '#d7dce4', 700, 'left', w * 0.26);
           tx(x, b, bx + w * 0.012, by + h * 0.18, h * 0.085, c, 900);
         });
-        tx(x, '客人的请求', w * 0.645, h * 0.27, h * 0.065, '#7fd1ff', 900);
-        [['1806 · 多一个枕头', '已送到 ✓', 1], ['1210 · 空调太冷', '工程部在路上', 0], ['2203 · 生日蛋糕', '厨房准备中', 0], ['0905 · 7:30 叫出租车', '已安排 ✓', 1], ['1502 · 婴儿床', '客房部送去了', 0]].forEach(([a, b, ok], i) => {
+        tx(x, LL('客人的请求', 'Guest Requests'), w * 0.645, h * 0.27, h * 0.065, '#7fd1ff', 900);
+        [[LL('1806 · 多一个枕头', '1806 · Extra pillow'), LL('已送到 ✓', 'Delivered ✓'), 1], [LL('1210 · 空调太冷', '1210 · Air-con too cold'), LL('工程部在路上', 'Engineer coming'), 0], [LL('2203 · 生日蛋糕', '2203 · Birthday cake'), LL('厨房准备中', 'Kitchen on it'), 0], [LL('0905 · 7:30 叫出租车', '0905 · Taxi at 7:30'), LL('已安排 ✓', 'Booked ✓'), 1], [LL('1502 · 婴儿床', '1502 · Baby cot'), LL('客房部送去了', 'Housekeeping sent it'), 0]].forEach(([a, b, ok], i) => {
           const y = h * (0.4 + i * 0.12);
           x.fillStyle = ok ? '#5fd38d' : '#e9a21f'; x.beginPath(); x.arc(w * 0.655, y - h * 0.02, h * 0.022, 0, 7); x.fill();
-          tx(x, a, w * 0.675, y, h * 0.052, '#ffffff', 700);
-          tx(x, b, w * 0.985, y, h * 0.048, ok ? '#5fd38d' : '#ffd27a', 700, 'right');
+          tx(x, a, w * 0.675, y, h * 0.052, '#ffffff', 700, 'left', w * 0.18);
+          tx(x, b, w * 0.985, y, h * 0.048, ok ? '#5fd38d' : '#ffd27a', 700, 'right', w * 0.12);
         });
       } });
       HB.worker(-5.6, -0.6, 0, [[-0.7, D.opA], [0.7, null]], { w: 3.0, pc: 'roster', two: 'cctv', color: '#3b4a5f' });
@@ -3745,17 +3769,17 @@ export const LAYOUTS = {
         const s = K.at(6.6, 4.05);
         for (const sx of [-0.6, 0.6]) K.P(s, cyl(0.012, 0.012, 0.6, 4), '#8a9099', sx, 2.9, 0);
         K.P(s, box(1.5, 0.42, 0.05), '#3559b8', 0, 2.55, 0);
-        sign(s, '宾客服务热线 · 拨 0', 1.4, 0.36, 0, 2.55, 0.03, { bg: '#3559b8', fg: '#ffffff' });
-        sign(s, '宾客服务热线 · 拨 0', 1.4, 0.36, 0, 2.55, -0.03, { ry: Math.PI, bg: '#3559b8', fg: '#ffffff' });
+        sign(s, LL('宾客服务热线 · 拨 0', 'Guest Hotline · Dial 0'), 1.4, 0.36, 0, 2.55, 0.03, { bg: '#3559b8', fg: '#ffffff' });
+        sign(s, LL('宾客服务热线 · 拨 0', 'Guest Hotline · Dial 0'), 1.4, 0.36, 0, 2.55, -0.03, { ry: Math.PI, bg: '#3559b8', fg: '#ffffff' });
       }
       K.board(-9.86, 1.7, -2.0, { ry: H, w: 3.0, h: 1.6, draw: (x, w, h) => {
         x.fillStyle = '#1f2d4d'; x.fillRect(0, 0, w, h);
-        tx(x, '今天的人手', w * 0.06, h * 0.17, h * 0.11, '#ffe9b0', 900);
-        [['客房部', 24, '#2a9d8f'], ['餐饮部', 18, '#e9a21f'], ['前台', 6, '#3559b8'], ['工程部', 5, '#6b7a8f'], ['礼宾部', 4, '#8a2e3e'], ['泳池', 3, '#2a8fbf']].forEach(([s, n, c], i) => {
+        tx(x, LL('今天的人手', 'Staff Today'), w * 0.06, h * 0.17, h * 0.11, '#ffe9b0', 900);
+        [[LL('客房部', 'Housekeeping'), 24, '#2a9d8f'], [LL('餐饮部', 'Food & Drink'), 18, '#e9a21f'], [LL('前台', 'Front Desk'), 6, '#3559b8'], [LL('工程部', 'Engineering'), 5, '#6b7a8f'], [LL('礼宾部', 'Concierge'), 4, '#8a2e3e'], [LL('泳池', 'Pool'), 3, '#2a8fbf']].forEach(([s, n, c], i) => {
           const y = h * (0.3 + i * 0.115);
-          tx(x, s, w * 0.06, y + h * 0.04, h * 0.065, '#ffffff', 700);
+          tx(x, s, w * 0.06, y + h * 0.04, h * 0.065, '#ffffff', 700, 'left', w * 0.23);
           x.fillStyle = c; x.fillRect(w * 0.3, y - h * 0.01, w * 0.55 * n / 24, h * 0.06);
-          tx(x, `${n} 人`, w * 0.95, y + h * 0.04, h * 0.065, '#ffe9b0', 900, 'right');
+          tx(x, LL(`${n} 人`, `${n}`), w * 0.95, y + h * 0.04, h * 0.065, '#ffe9b0', 900, 'right');
         });
       } });
       K.board(9.86, 1.8, -2.0, { ry: -H, w: 3.2, h: 1.6, glow: 0.35, draw: (x, w, h) => SCREEN.cctv(x, w, h) });
@@ -3763,7 +3787,7 @@ export const LAYOUTS = {
       K.plant(-9.3, 6.3); K.plant(9.3, -3.3);
 
       // ---------- ④ the laundry: sheets and towels washed, dried, pressed and folded ----------
-      step(-18.0, -4.14, '④ 洗衣房 · 洗净、烘干、烫平', C[3], Math.PI);
+      step(-18.0, -4.14, LL('④ 洗衣房 · 洗净、烘干、烫平', '④ Laundry · Wash, Dry, Iron'), C[3], Math.PI);
       [-20.8, -19.3, -17.8].forEach(x => HB.washer(x, -16.3));
       [-16.3, -14.8].forEach(x => HB.washer(x, -16.3, true));
       HB.ironer(-18.2, -10.6);
@@ -3774,12 +3798,12 @@ export const LAYOUTS = {
       HB.stander(-18.7, -5.15, Math.PI, D.lnD, { arms: -1.0, nod: 0.3 });
       { const c = K.at(-21.2, -8.0); K.P(c, cyl(0.38, 0.38, 1.6, 16), '#b9c0c8', 0, 2.4, 0); K.P(c, cyl(0.42, 0.42, 0.1, 16), '#9aa3ad', 0, 1.6, 0); }
       HB.linenCart(-21.2, -8.0, H);
-      K.board(-21.86, 2.3, -10.6, { ry: H, w: 2.8, h: 0.6, draw: (x, w, h) => { x.fillStyle = '#3559b8'; x.fillRect(0, 0, w, h); tx(x, '布草滑道', w / 2, h * 0.42, h * 0.3, '#ffffff', 900, 'center'); tx(x, '楼上的脏布草从这里滑下来', w / 2, h * 0.82, h * 0.2, '#d7e6f5', 700, 'center'); } });
+      K.board(-21.86, 2.3, -10.6, { ry: H, w: 2.8, h: 0.6, draw: (x, w, h) => { x.fillStyle = '#3559b8'; x.fillRect(0, 0, w, h); tx(x, LL('布草滑道', 'Linen Chute'), w / 2, h * 0.42, h * 0.3, '#ffffff', 900, 'center'); tx(x, LL('楼上的脏布草从这里滑下来', 'Dirty sheets and towels slide down from upstairs'), w / 2, h * 0.82, h * 0.2, '#d7e6f5', 700, 'center'); } });
       HB.linenCart(-13.6, -6.6, 0.3); HB.linenCart(-11.2, -15.0, 0, '#cfe3f2');
       K.shelf(-9.45, -14.8, { w: 2.4, ry: -H, fill: 'linen', color: '#c9ced6' });
       K.board(-11.6, 2.2, -16.86, { w: 3.0, h: 1.2, draw: (x, w, h) => {
         x.fillStyle = '#fffaf0'; x.fillRect(0, 0, w, h);
-        tx(x, '看懂洗涤标签', w / 2, h * 0.17, h * 0.13, '#3559b8', 900, 'center');
+        tx(x, LL('看懂洗涤标签', 'Reading Care Labels'), w / 2, h * 0.17, h * 0.13, '#3559b8', 900, 'center');
         x.strokeStyle = '#2b2f3a'; x.lineWidth = 4;
         const sy = h * 0.5, R = h * 0.13;
         // a tub (wash), a triangle crossed out (no bleach), an iron, a square with a circle (tumble dry)
@@ -3787,11 +3811,11 @@ export const LAYOUTS = {
         cx = w * 0.38; x.beginPath(); x.moveTo(cx, sy - R); x.lineTo(cx + R, sy + R); x.lineTo(cx - R, sy + R); x.closePath(); x.stroke(); x.beginPath(); x.moveTo(cx - R, sy - R); x.lineTo(cx + R, sy + R); x.moveTo(cx + R, sy - R); x.lineTo(cx - R, sy + R); x.stroke();
         cx = w * 0.63; x.beginPath(); x.moveTo(cx - R, sy + R); x.lineTo(cx + R, sy + R); x.quadraticCurveTo(cx + R, sy - R, cx - R * 0.2, sy - R * 0.7); x.lineTo(cx - R, sy - R * 0.7); x.closePath(); x.stroke();
         cx = w * 0.87; x.strokeRect(cx - R, sy - R, 2 * R, 2 * R); x.beginPath(); x.arc(cx, sy, R * 0.7, 0, 7); x.stroke();
-        [['水洗 40 度', 0.13], ['不能漂白', 0.38], ['可以熨烫', 0.63], ['可以烘干', 0.87]].forEach(([s, px]) => tx(x, s, w * px, h * 0.88, h * 0.1, '#2b2f3a', 700, 'center'));
+        [[LL('水洗 40 度', 'Wash at 40°'), 0.13], [LL('不能漂白', 'No bleach'), 0.38], [LL('可以熨烫', 'Iron OK'), 0.63], [LL('可以烘干', 'Tumble dry'), 0.87]].forEach(([s, px]) => tx(x, s, w * px, h * 0.88, h * 0.1, '#2b2f3a', 700, 'center', w * 0.24));
       } });
 
       // ---------- ⑤ the kitchen: breakfast for the whole hotel, and room service ----------
-      step(-6.6, -4.14, '⑤ 厨房 · 早餐和客房送餐', C[4], Math.PI);
+      step(-6.6, -4.14, LL('⑤ 厨房 · 早餐和客房送餐', '⑤ Kitchen · Breakfast & Room Service'), C[4], Math.PI);
       K.stove(-6.0, -16.1, { w: 3.2 }); K.stove(-1.6, -16.1, { w: 3.2, wok: false });
       const hood = K.at(-3.8, -16.1, 0, 2.5); K.P(hood, box(8, 0.5, 1.2), '#b9c0c8', 0, 0, 0.1);
       HB.stander(-6.6, -15.0, Math.PI, D.cookA, { arms: -0.9, nod: 0.25 });
@@ -3809,19 +3833,19 @@ export const LAYOUTS = {
       HB.stander(1.9, -6.0, -1.2, D.waiter, { arms: -0.6 });
       K.board(-1.0, 1.9, -4.14, { ry: Math.PI, w: 3.4, h: 1.4, draw: (x, w, h) => {
         x.fillStyle = '#2b2f3a'; x.fillRect(0, 0, w, h);
-        tx(x, '客房送餐 · 订单', w * 0.05, h * 0.17, h * 0.12, '#ffe9b0', 900);
-        [['1806', '两碗叻沙', '12:05'], ['2203', '生日蛋糕', '18:30'], ['0905', '牛奶和饼干', '20:10'], ['1502', '婴儿米糊', '20:40']].forEach(([a, b, c], i) => {
+        tx(x, LL('客房送餐 · 订单', 'Room Service · Orders'), w * 0.05, h * 0.17, h * 0.12, '#ffe9b0', 900);
+        [['1806', LL('两碗叻沙', '2 bowls of laksa'), '12:05'], ['2203', LL('生日蛋糕', 'Birthday cake'), '18:30'], ['0905', LL('牛奶和饼干', 'Milk & biscuits'), '20:10'], ['1502', LL('婴儿米糊', 'Baby porridge'), '20:40']].forEach(([a, b, c], i) => {
           const bx = w * (0.04 + i * 0.24), by = h * 0.3;
           x.fillStyle = '#fffaf0'; x.fillRect(bx, by, w * 0.21, h * 0.62);
           tx(x, a, bx + w * 0.105, by + h * 0.15, h * 0.11, '#c0392b', 900, 'center');
-          tx(x, b, bx + w * 0.105, by + h * 0.35, h * 0.075, '#2b2f3a', 700, 'center');
+          tx(x, b, bx + w * 0.105, by + h * 0.35, h * 0.075, '#2b2f3a', 700, 'center', w * 0.2);
           tx(x, c, bx + w * 0.105, by + h * 0.53, h * 0.07, '#5d6d7e', 700, 'center');
         });
       } });
 
       // ---------- engineering: lights, air-conditioning, pumps, everything that can break ----------
-      K.board(6.0, 2.75, -4.14, { ry: Math.PI, w: 3.2, h: 0.45, text: '工程部 · 24 小时维修', bg: '#2f3b45', fg: '#ffffff' });
-      K.board(6.0, 1.55, -4.14, { ry: Math.PI, w: 3.4, h: 1.4, draw: listBoard('今天的维修单', [['1806 · 台灯不亮', '换灯泡 ✓', '#5fd38d'], ['1210 · 空调太冷', '马上去', '#ffd27a'], ['泳池 · 水泵保养', '下午 3:00'], ['宴会厅 · 话筒', '测试好了 ✓', '#5fd38d']], '#2f3b45') });
+      K.board(6.0, 2.75, -4.14, { ry: Math.PI, w: 3.2, h: 0.45, text: LL('工程部 · 24 小时维修', 'Engineering · 24-Hour Repairs'), bg: '#2f3b45', fg: '#ffffff' });
+      K.board(6.0, 1.55, -4.14, { ry: Math.PI, w: 3.4, h: 1.4, draw: listBoard(LL('今天的维修单', "Today's Repairs"), [[LL('1806 · 台灯不亮', '1806 · Lamp not working'), LL('换灯泡 ✓', 'New bulb ✓'), '#5fd38d'], [LL('1210 · 空调太冷', '1210 · Air-con too cold'), LL('马上去', 'On the way'), '#ffd27a'], [LL('泳池 · 水泵保养', 'Pool · Pump service'), LL('下午 3:00', '3:00 pm')], [LL('宴会厅 · 话筒', 'Ballroom · Mics'), LL('测试好了 ✓', 'Tested ✓'), '#5fd38d']], '#2f3b45') });
       K.table(6.0, -15.9, { w: 3.6, d: 0.9, h: 0.9, color: '#8a6a4a', leg: '#5d6d7e', items: (g, h) => {
         K.P(g, box(0.9, 0.5, 0.45), '#e9eef0', -0.8, h + 0.25, 0);
         for (let i = 0; i < 6; i++) K.P(g, box(0.8, 0.02, 0.02), '#9aa3ad', -0.8, h + 0.08 + i * 0.07, 0.23);
@@ -3845,18 +3869,18 @@ export const LAYOUTS = {
       HB.stander(6.5, -14.85, Math.PI, D.appr, { arms: -0.9, nod: 0.3 });
 
       // ---------- ⑥ the ballroom: a conference by day, a wedding tonight ----------
-      step(18.0, -16.86, '⑥ 宴会厅 · 会议和婚宴', C[5]);
+      step(18.0, -16.86, LL('⑥ 宴会厅 · 会议和婚宴', '⑥ Ballroom · Meetings & Weddings'), C[5]);
       const stg = K.at(20.65, -10.6); K.P(stg, box(2.5, 0.4, 6.0), '#5a2a33', 0, 0.2, 0); K.solid(20.65, -10.6, 2.5, 6.0);
       K.P(stg, box(0.5, 1.0, 0.45), '#7a5a3c', -0.6, 0.9, 1.4);
       HB.standOn(20.6, -9.2, -H, D.speaker, { arms: -0.5, nod: 0.05 }, 0.4);
       K.board(21.86, 2.1, -11.6, { ry: -H, w: 3.6, h: 2.0, glow: 0.3, draw: (x, w, h) => {
         x.fillStyle = '#f4faf6'; x.fillRect(0, 0, w, h);
-        tx(x, '绿色建筑大会', w / 2, h * 0.17, h * 0.12, '#2a7d4f', 900, 'center');
-        tx(x, '怎样让大楼更省电、更省水？', w / 2, h * 0.3, h * 0.07, '#3d4a5c', 700, 'center');
+        tx(x, LL('绿色建筑大会', 'Green Building Conference'), w / 2, h * 0.17, h * 0.12, '#2a7d4f', 900, 'center');
+        tx(x, LL('怎样让大楼更省电、更省水？', 'How can buildings save power and water?'), w / 2, h * 0.3, h * 0.07, '#3d4a5c', 700, 'center');
         x.fillStyle = '#c9d6cf'; x.fillRect(w * 0.12, h * 0.42, w * 0.22, h * 0.48);
         x.fillStyle = '#3559b8'; for (let i = 0; i < 4; i++) x.fillRect(w * 0.14 + i * w * 0.05, h * 0.36, w * 0.04, h * 0.05);
         x.fillStyle = '#5aac5f'; x.beginPath(); x.ellipse(w * 0.23, h * 0.42, w * 0.13, h * 0.04, 0, 0, 7); x.fill();
-        [['太阳能板发电', '#e9a21f'], ['收集雨水来用', '#2a8fbf'], ['屋顶种满植物', '#5aac5f']].forEach(([s, c], i) => {
+        [[LL('太阳能板发电', 'Solar panels make power'), '#e9a21f'], [LL('收集雨水来用', 'Collect rainwater to use'), '#2a8fbf'], [LL('屋顶种满植物', 'Plants all over the roof'), '#5aac5f']].forEach(([s, c], i) => {
           x.fillStyle = c; x.beginPath(); x.arc(w * 0.45, h * (0.5 + i * 0.15), h * 0.035, 0, 7); x.fill();
           tx(x, s, w * 0.5, h * (0.525 + i * 0.15), h * 0.08, '#2b2f3a', 700);
         });
@@ -3871,14 +3895,14 @@ export const LAYOUTS = {
       banquet(12.2, -14.4, [ATT[0], null, ATT[1], ATT[2], null, null]);
       banquet(16.2, -14.4, [null, ATT[3], null, ATT[4], ATT[5], null]);
       banquet(17.0, -8.4, [ATT[6], null, null, ATT[7], null, null]);
-      K.board(12.6, 1.9, -16.86, { w: 3.6, h: 1.3, draw: listBoard('宴会厅今天', [['09:00', '绿色建筑大会'], ['13:00', '布置婚宴'], ['19:00', '婚宴开始']], '#8a2e3e') });
+      K.board(12.6, 1.9, -16.86, { w: 3.6, h: 1.3, draw: listBoard(LL('宴会厅今天', 'Ballroom Today'), [['09:00', LL('绿色建筑大会', 'Green Building Conference')], ['13:00', LL('布置婚宴', 'Set up the wedding dinner')], ['19:00', LL('婚宴开始', 'Wedding dinner starts')]], '#8a2e3e') });
       K.table(20.9, -15.6, { r: 0.55, h: 0.75, cloth: '#ffffff', items: (g, h) => {
         [[0.38, 0.2, '#ffffff'], [0.28, 0.18, '#fbf3df'], [0.18, 0.16, '#ffffff']].reduce((y, [r, t, c]) => { K.P(g, cyl(r, r, t, 20), c, 0, y + t / 2, 0); return y + t; }, h);
         K.P(g, sph(0.06, 8, 6), '#e85d75', 0, h + 0.6, 0);
       } });
 
       // ---------- ⑦ the rooftop pool: the lifeguard watches every swimmer ----------
-      step(20.4, 6.86, '⑦ 顶楼泳池 · 安全第一', C[6], Math.PI);
+      step(20.4, 6.86, LL('⑦ 顶楼泳池 · 安全第一', '⑦ Rooftop Pool · Safety First'), C[6], Math.PI);
       K.board(21.86, 1.6, 2.1, { ry: -H, w: 6.0, h: 2.4, draw: (x, w, h) => {
         const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#8fc9ea'); g.addColorStop(0.7, '#f6dcb0'); g.addColorStop(0.71, '#3d8fb5'); g.addColorStop(1, '#2a6f93');
         x.fillStyle = g; x.fillRect(0, 0, w, h);
@@ -3899,7 +3923,7 @@ export const LAYOUTS = {
       HB.lounger(17.8, -2.4, 0, D.swimA); HB.lounger(19.2, -2.4, 0); HB.lounger(20.6, -2.4, 0, D.swimB);
       HB.parasol(18.5, -3.5, '#f2b632'); HB.parasol(19.9, -3.5, '#2a8fbf');
       HB.guardChair(11.4, 5.6, H);
-      K.board(13.6, 1.8, 6.86, { ry: Math.PI, w: 2.6, h: 1.3, draw: listBoard('泳池守则', ['· 不在池边奔跑', '· 小朋友要有大人陪', '· 听救生员的话', '· 打雷下雨要上岸'], '#2a8fbf', '#ffffff') });
+      K.board(13.6, 1.8, 6.86, { ry: Math.PI, w: 2.6, h: 1.3, draw: listBoard(LL('泳池守则', 'Pool Rules'), [LL('· 不在池边奔跑', '· No running by the pool'), LL('· 小朋友要有大人陪', '· Kids swim with a grown-up'), LL('· 听救生员的话', '· Listen to the lifeguard'), LL('· 打雷下雨要上岸', '· Get out when it storms')], '#2a8fbf', '#ffffff') });
       K.shelf(21.45, 5.8, { w: 1.6, h: 1.2, d: 0.5, ry: -H, fill: 'linen', color: '#ffffff' });
       K.plant(10.6, -3.4); K.plant(21.4, -3.5);
     },
@@ -3924,10 +3948,10 @@ export const LAYOUTS = {
     // backstage → ⑧ and in the workshop everyone has a go themselves. The visitors come back in through the lobby.
     size: [44, 34], door: 0, wall: '#f3efe8', outer: 'plain', accent: '#a04fc9',
     rooms: [
-      ['艺术品运输车', 13.6, 12.75, 18.0, 15.25, 'none', ''],
-      ['大堂 · 售票处', -10, 7, 10, 17, 'stone', '#ebe6dc'], ['装卸区', 10, 7, 22, 17, 'stone', '#c3c6c8'], ['艺术工作坊', -22, 7, -10, 17, 'wood', '#d6b48c'],
-      ['后台 · 化妆间', -22, -4, -10, 7, 'wood', '#b9a58c'], ['策展办公室', -10, -4, 10, 7, 'carpet', '#c7c0d6'], ['藏品库房', 10, -4, 22, 7, 'grid', '#ccc7bd'],
-      ['剧场', -22, -17, -10, -4, 'wood', '#5a3b3b'], ['展厅', -10, -17, 10, -4, 'wood', '#d2c4ad'], ['文物修复室', 10, -17, 22, -4, 'tile', '#e6eaea'],
+      [LL('艺术品运输车', 'Art Transport Van'), 13.6, 12.75, 18.0, 15.25, 'none', ''],
+      [LL('大堂 · 售票处', 'Lobby · Box Office'), -10, 7, 10, 17, 'stone', '#ebe6dc'], [LL('装卸区', 'Loading Bay'), 10, 7, 22, 17, 'stone', '#c3c6c8'], [LL('艺术工作坊', 'Art Workshop'), -22, 7, -10, 17, 'wood', '#d6b48c'],
+      [LL('后台 · 化妆间', 'Backstage · Dressing Room'), -22, -4, -10, 7, 'wood', '#b9a58c'], [LL('策展办公室', "Curators' Office"), -10, -4, 10, 7, 'carpet', '#c7c0d6'], [LL('藏品库房', 'Collection Store'), 10, -4, 22, 7, 'grid', '#ccc7bd'],
+      [LL('剧场', 'Theatre'), -22, -17, -10, -4, 'wood', '#5a3b3b'], [LL('展厅', 'Gallery'), -10, -17, 10, -4, 'wood', '#d2c4ad'], [LL('文物修复室', 'Conservation Room'), 10, -17, 22, -4, 'tile', '#e6eaea'],
     ],
     walls: [
       [-22, 7, 22, 7, -16, 0, 12], [-22, -4, 22, -4, -20.2, 6, 16],
@@ -3941,7 +3965,7 @@ export const LAYOUTS = {
       const A = artBits(K), tx = A.text;
       const step = (x, z, text, bg, ry = 0, y = 2.8) => K.board(x, y, z, { ry, w: 3.2, h: 0.5, text, bg, fg: '#ffffff' });
       const C = ['#5d6d7e', '#8a6a4a', '#2a8c84', '#e9a21f', '#c0457a', '#3559b8', '#7a2f5e', '#5aac5f'];
-      const NAMES = ['运到', '登记', '修复', '布展', '导览', '彩排', '后台', '创作'];
+      const NAMES = [LL('运到', 'Arrive'), LL('登记', 'Log'), LL('修复', 'Restore'), LL('布展', 'Hang'), LL('导览', 'Tour'), LL('彩排', 'Rehearse'), LL('后台', 'Backstage'), LL('创作', 'Create')];
       const D = {
         mover1: { skin: 2, hair: 'short', hairColor: 0, outfit: '#3b4a5f', pants: '#2b2f3a', vest: '#f2b632' },
         mover2: { skin: 4, hair: 'short', hairColor: 0, outfit: '#3b4a5f', pants: '#2b2f3a', vest: '#f2b632', head: 'cap', hat: '#3b4a5f' },
@@ -3999,17 +4023,17 @@ export const LAYOUTS = {
       };
 
       // ---------- the lobby: tickets, today's shows, the whole journey on one poster ----------
-      K.board(0, 2.75, 16.8, { ry: Math.PI, w: 4.8, h: 0.6, text: '滨海艺术中心 · 欢迎光临', bg: '#a04fc9', fg: '#ffffff' });
+      K.board(0, 2.75, 16.8, { ry: Math.PI, w: 4.8, h: 0.6, text: LL('滨海艺术中心 · 欢迎光临', 'Esplanade · Welcome'), bg: '#a04fc9', fg: '#ffffff' });
       K.counter(-8.6, 14.2, { ry: H, w: 3.0, d: 0.8, color: '#a04fc9', top: '#f3efe8', band: '#f2b632' });
       for (const z of [13.4, 15.0]) K.monitor(K.at(-8.75, z, H), 0, 1.12, 0, 'chart', 0.34);
-      K.board(-9.86, 2.5, 14.2, { ry: H, w: 3.0, h: 0.5, text: '售票处 · 今日演出', bg: '#a04fc9', fg: '#ffffff' });
+      K.board(-9.86, 2.5, 14.2, { ry: H, w: 3.0, h: 0.5, text: LL('售票处 · 今日演出', "Box Office · Today's Shows"), bg: '#a04fc9', fg: '#ffffff' });
       A.stander(-9.5, 13.4, H, D.tick1, { arms: -0.6, nod: 0.1 });
       A.stander(-9.5, 15.0, H, D.tick2, { arms: -0.5 });
       A.stander(-7.4, 13.6, -H, D.dad, { arms: -0.4 });
       A.stander(-7.2, 14.5, -H + 0.2, D.mum, { arms: -0.2 });
       A.stander(-7.0, 15.3, -H + 0.5, D.boy, { arms: -0.3, nod: -0.2 });
       // banners for today's shows, hung across the lobby
-      [['音乐会 · 海的声音', '#2a8c84', -5.4], ['舞蹈 · 海底世界', '#3559b8', 0], ['展览 · 家在新加坡', '#c0457a', 5.4]].forEach(([t, c, x]) => {
+      [[LL('音乐会 · 海的声音', 'Concert · Sound of the Sea'), '#2a8c84', -5.4], [LL('舞蹈 · 海底世界', 'Dance · Under the Sea'), '#3559b8', 0], [LL('展览 · 家在新加坡', 'Exhibition · Home in Singapore'), '#c0457a', 5.4]].forEach(([t, c, x]) => {
         const g = K.at(x, 10.8);
         for (const sx of [-0.8, 0.8]) K.P(g, cyl(0.012, 0.012, 0.5, 4), '#8a9099', sx, 2.95, 0);
         K.P(g, box(1.9, 0.5, 0.04), c, 0, 2.55, 0);
@@ -4022,40 +4046,40 @@ export const LAYOUTS = {
       { const g = K.bench(-4.4, 13.4, { w: 2.4, color: '#7a5a3c' }); seatPerson(g, -0.5, 0, D.fan1, { arms: -0.7, nod: 0.3 }, 0.49, -0.25); }
       A.poster(-4.4, 8.2, 0, 4.4, 1.8, (x, w, h) => {
         x.fillStyle = '#fbf7f0'; x.fillRect(0, 0, w, h);
-        tx(x, '一件作品的旅程', w / 2, h * 0.16, h * 0.12, '#5a3b6b', 900, 'center');
-        tx(x, '从运到这里，到挂上墙、走上台，有多少人在帮忙？', w / 2, h * 0.27, h * 0.06, '#5d6d7e', 700, 'center');
+        tx(x, LL('一件作品的旅程', "An Artwork's Journey"), w / 2, h * 0.16, h * 0.12, '#5a3b6b', 900, 'center');
+        tx(x, LL('从运到这里，到挂上墙、走上台，有多少人在帮忙？', 'From arriving here to the wall or the stage: how many people help?'), w / 2, h * 0.27, h * 0.06, '#5d6d7e', 700, 'center');
         const cw = w / 8;
         NAMES.forEach((s, i) => {
           const cx = cw * (i + 0.5), cy = h * 0.47;
           x.fillStyle = C[i]; x.beginPath(); x.arc(cx, cy, h * 0.09, 0, 7); x.fill();
           tx(x, String(i + 1), cx, cy + h * 0.035, h * 0.1, '#ffffff', 900, 'center');
-          tx(x, s, cx, h * 0.67, h * 0.075, '#5a3b6b', 700, 'center');
+          tx(x, s, cx, h * 0.67, h * 0.075, '#5a3b6b', 700, 'center', cw * 0.94);
           if (i < 7) { x.fillStyle = '#9aa3ad'; x.beginPath(); x.moveTo(cx + cw * 0.36, cy - h * 0.03); x.lineTo(cx + cw * 0.36 + h * 0.045, cy); x.lineTo(cx + cw * 0.36, cy + h * 0.03); x.fill(); }
         });
         x.fillStyle = '#efe6f5'; x.fillRect(w * 0.04, h * 0.76, w * 0.92, h * 0.16);
-        tx(x, '① – ⑤ 一件作品走进展厅  ·  ⑥ – ⑧ 一场演出走上舞台', w / 2, h * 0.87, h * 0.065, '#5a3b6b', 700, 'center');
+        tx(x, LL('① – ⑤ 一件作品走进展厅  ·  ⑥ – ⑧ 一场演出走上舞台', '① – ⑤ An artwork goes into the gallery  ·  ⑥ – ⑧ A show goes on stage'), w / 2, h * 0.87, h * 0.065, '#5a3b6b', 700, 'center');
       });
       // the arts festival programme: the supervisor's post
       K.board(9.86, 1.7, 9.6, { ry: -H, w: 4.0, h: 2.0, draw: (x, w, h) => {
         x.fillStyle = '#2b2140'; x.fillRect(0, 0, w, h);
-        tx(x, '艺术节节目单 · 周末两天', w * 0.05, h * 0.15, h * 0.1, '#ffd27a', 900);
-        [['星期六', [['10:00', '儿童工作坊'], ['15:00', '舞蹈 · 海底世界'], ['19:30', '海边户外音乐会']]], ['星期天', [['10:00', '展厅导览'], ['14:00', '后台开放日'], ['19:30', '音乐会 · 海的声音']]]].forEach(([d, rows], j) => {
+        tx(x, LL('艺术节节目单 · 周末两天', 'Festival Programme · Weekend'), w * 0.05, h * 0.15, h * 0.1, '#ffd27a', 900);
+        [[LL('星期六', 'Saturday'), [['10:00', LL('儿童工作坊', "Kids' Workshop")], ['15:00', LL('舞蹈 · 海底世界', 'Dance · Under the Sea')], ['19:30', LL('海边户外音乐会', 'Seaside Concert')]]], [LL('星期天', 'Sunday'), [['10:00', LL('展厅导览', 'Gallery Tour')], ['14:00', LL('后台开放日', 'Backstage Open Day')], ['19:30', LL('音乐会 · 海的声音', 'Concert · Sound of the Sea')]]]].forEach(([d, rows], j) => {
           const bx = w * (0.05 + j * 0.47);
           x.fillStyle = j ? '#3559b8' : '#c0457a'; x.fillRect(bx, h * 0.24, w * 0.43, h * 0.12);
           tx(x, d, bx + w * 0.02, h * 0.33, h * 0.075, '#ffffff', 900);
-          rows.forEach(([t, s], i) => { const y = h * (0.5 + i * 0.15); tx(x, t, bx + w * 0.01, y, h * 0.065, '#ffd27a', 900); tx(x, s, bx + w * 0.12, y, h * 0.065, '#ffffff', 700); });
+          rows.forEach(([t, s], i) => { const y = h * (0.5 + i * 0.15); tx(x, t, bx + w * 0.01, y, h * 0.065, '#ffd27a', 900); tx(x, s, bx + w * 0.12, y, h * 0.065, '#ffffff', 700, 'left', w * 0.31); });
         });
-        tx(x, '先排安全检查和答应好的演出，再挑精彩节目', w / 2, h * 0.95, h * 0.06, '#c7c0d6', 700, 'center');
+        tx(x, LL('先排安全检查和答应好的演出，再挑精彩节目', 'Safety checks and promised shows first, then the best of the rest'), w / 2, h * 0.95, h * 0.06, '#c7c0d6', 700, 'center');
       } });
       K.plant(-9.3, 16.3); K.plant(9.3, 16.3); K.plant(-9.3, 7.7); K.plant(9.3, 7.7);
 
       // ---------- ① the loading bay: the art shuttle brings the works in their crates ----------
       A.artTruck(13.6, 14.0);
-      step(17.4, 7.14, '① 作品运到 · 恒温运输车', C[0]);
-      A.crate(15.6, 9.2, 2.4, 1.9, 0.5, 0, '此面向上 ↑');
+      step(17.4, 7.14, LL('① 作品运到 · 恒温运输车', '① Artworks Arrive · Climate-Controlled Van'), C[0]);
+      A.crate(15.6, 9.2, 2.4, 1.9, 0.5, 0, LL('此面向上 ↑', 'This Way Up ↑'));
       A.stander(14.1, 9.3, H, D.mover1, { arms: -0.9, nod: 0.1 });
       A.stander(17.1, 9.3, -H, D.mover2, { arms: -0.9, nod: 0.1 });
-      A.crate(19.4, 8.4, 1.2, 1.1, 1.1, 0, '小心轻放');
+      A.crate(19.4, 8.4, 1.2, 1.1, 1.1, 0, LL('小心轻放', 'Fragile'));
       { // a pallet jack with a crate on it
         const g = K.at(20.6, 11.2, -H); K.P(g, box(1.0, 0.1, 1.2), '#e2483d', 0, 0.1, 0); K.P(g, box(0.08, 1.0, 0.08), '#e2483d', 0, 0.55, -0.7, { rx: 0.3 }); K.P(g, box(0.3, 0.05, 0.05), '#2b2f3a', 0, 1.0, -0.85);
         K.P(g, box(0.9, 0.7, 0.9), '#c9a66b', 0, 0.5, 0.05); K.solid(20.6, 11.2, 1.4, 1.2);
@@ -4064,20 +4088,20 @@ export const LAYOUTS = {
         x.fillStyle = '#b9c0c8'; x.fillRect(0, 0, w, h);
         x.fillStyle = '#9aa3ad'; for (let i = 0; i < 18; i++) x.fillRect(0, i * h / 18, w, 3);
         x.fillStyle = '#f2b632'; x.fillRect(0, h - 14, w, 14);
-        tx(x, '卸货门', w / 2, h * 0.2, h * 0.1, '#3b3f4a', 900, 'center');
+        tx(x, LL('卸货门', 'Loading Door'), w / 2, h * 0.2, h * 0.1, '#3b3f4a', 900, 'center');
       } });
 
       // ---------- ② the store: crates opened, every work checked, numbered and put away ----------
-      step(19.6, -3.86, '② 开箱登记 · 写状况报告', C[1]);
+      step(19.6, -3.86, LL('② 开箱登记 · 写状况报告', '② Unpack & Log · Condition Report'), C[1]);
       A.rack(18.2, 4.2, 6.0, [['sea', -1.6, 1.6, 1.6, 1.1, 1], ['dots', 0.6, 1.5, 1.2, 1.4, 1], ['orchid', 2.2, 1.6, 0.9, 1.3, 1], ['lines', -1.0, 1.5, 1.6, 1.2, -1], ['shops', 1.4, 1.6, 1.6, 1.0, -1]]);
       A.rack(18.2, 1.3, 6.0, [['boat', -1.8, 1.5, 1.4, 1.0, 1], ['lines', 0.2, 1.7, 1.0, 1.4, 1], ['sea', 2.0, 1.4, 1.2, 0.9, 1], ['dots', -0.6, 1.5, 1.6, 1.1, -1]]);
       K.board(10.14, 1.7, 4.4, { ry: H, w: 2.6, h: 1.3, glow: 0.4, draw: (x, w, h) => {
         x.fillStyle = '#16233a'; x.fillRect(0, 0, w, h);
-        tx(x, '库房温湿度', w * 0.06, h * 0.22, h * 0.13, '#ffe9b0', 900);
-        tx(x, '温度  21°C', w * 0.06, h * 0.5, h * 0.15, '#ffffff', 900); tx(x, '湿度  55%', w * 0.06, h * 0.75, h * 0.15, '#ffffff', 900);
-        tx(x, '稳定 ✓', w * 0.94, h * 0.62, h * 0.15, '#5fd38d', 900, 'right');
+        tx(x, LL('库房温湿度', 'Store Climate'), w * 0.06, h * 0.22, h * 0.13, '#ffe9b0', 900);
+        tx(x, LL('温度  21°C', 'Temp  21°C'), w * 0.06, h * 0.5, h * 0.15, '#ffffff', 900); tx(x, LL('湿度  55%', 'Humidity  55%'), w * 0.06, h * 0.75, h * 0.15, '#ffffff', 900);
+        tx(x, LL('稳定 ✓', 'Steady ✓'), w * 0.94, h * 0.62, h * 0.15, '#5fd38d', 900, 'right');
       } });
-      K.board(10.14, 2.2, 1.0, { ry: H, w: 2.4, h: 0.5, text: '戴手套 · 轻拿轻放', bg: '#8a6a4a', fg: '#ffffff' });
+      K.board(10.14, 2.2, 1.0, { ry: H, w: 2.4, h: 0.5, text: LL('戴手套 · 轻拿轻放', 'Wear Gloves · Handle Gently'), bg: '#8a6a4a', fg: '#ffffff' });
       // the inspection table: a painting just out of its crate, gloves, a torch and the report
       K.table(13.2, -1.4, { w: 2.6, d: 1.2, h: 0.86, color: '#e9eef0', leg: '#9aa3ad', items: (g, h) => {
         K.P(g, box(1.5, 0.03, 0.95), '#fbfaf6', -0.3, h + 0.015, 0);
@@ -4094,7 +4118,7 @@ export const LAYOUTS = {
       K.shelf(21.45, -0.6, { w: 2.0, ry: -H, fill: 'boxes', color: '#9aa3ad' });
 
       // ---------- ③ the conservation lab: every work gets a check-up, and some a careful clean ----------
-      step(12.8, -16.86, '③ 修复检查 · 修旧如旧', C[2]);
+      step(12.8, -16.86, LL('③ 修复检查 · 修旧如旧', '③ Conservation · Keep It as It Was'), C[2]);
       K.table(15.2, -13.8, { w: 3.2, d: 1.6, h: 0.86, color: '#e9eef0', leg: '#9aa3ad', items: (g, h) => {
         K.P(g, box(1.6, 0.03, 1.1), '#7a5a3c', -0.4, h + 0.015, 0);
         const p = K.P(g, new THREE.PlaneGeometry(1.5, 1.0), artMat('boat'), -0.4, h + 0.035, 0, { rx: -H }); p.castShadow = false;
@@ -4112,7 +4136,7 @@ export const LAYOUTS = {
         x.fillStyle = 'rgba(92,70,30,0.55)'; x.fillRect(0, 0, w / 2, h);
         x.fillStyle = '#ffffff'; x.fillRect(w / 2 - 1, 0, 3, h);
         x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(0, h * 0.8, w, h * 0.2);
-        tx(x, '清洁前', w * 0.25, h * 0.94, h * 0.12, '#ffffff', 900, 'center'); tx(x, '清洁后', w * 0.75, h * 0.94, h * 0.12, '#ffffff', 900, 'center');
+        tx(x, LL('清洁前', 'Before'), w * 0.25, h * 0.94, h * 0.12, '#ffffff', 900, 'center'); tx(x, LL('清洁后', 'After'), w * 0.75, h * 0.94, h * 0.12, '#ffffff', 900, 'center');
       });
       A.worker(21.1, -9.0, -H, [[0, D.cons2, { arms: -0.9, nod: 0.45 }]], { w: 1.6, pc: false, color: '#e9eef0', items: g => {
         K.P(g, box(0.3, 0.06, 0.3), '#2b2f3a', 0, 0.82, -0.1);
@@ -4130,10 +4154,10 @@ export const LAYOUTS = {
         x.fillStyle = '#1c1030'; x.fillRect(0, 0, w, h);
         x.fillStyle = '#3d2a5c'; x.fillRect(w * 0.08, h * 0.12, w * 0.4, h * 0.6);
         x.fillStyle = '#c6ff6b'; for (const [px, py, r] of [[0.18, 0.3, 0.05], [0.35, 0.55, 0.04], [0.26, 0.6, 0.03]]) { x.beginPath(); x.arc(w * px, h * py, h * r * 2, 0, 7); x.fill(); }
-        tx(x, '紫外线灯下看一看', w * 0.53, h * 0.3, h * 0.11, '#e1d2f5', 900);
-        tx(x, '以前修补过的地方', w * 0.53, h * 0.5, h * 0.085, '#ffffff', 700);
-        tx(x, '会发出不一样的光', w * 0.53, h * 0.65, h * 0.085, '#ffffff', 700);
-        tx(x, '修复师要先看清楚，再动手', w * 0.08, h * 0.9, h * 0.08, '#c7c0d6', 700);
+        tx(x, LL('紫外线灯下看一看', 'Look under UV light:'), w * 0.53, h * 0.3, h * 0.11, '#e1d2f5', 900);
+        tx(x, LL('以前修补过的地方', 'old repairs'), w * 0.53, h * 0.5, h * 0.085, '#ffffff', 700);
+        tx(x, LL('会发出不一样的光', 'glow a different colour'), w * 0.53, h * 0.65, h * 0.085, '#ffffff', 700);
+        tx(x, LL('修复师要先看清楚，再动手', 'Conservators look carefully before they start'), w * 0.08, h * 0.9, h * 0.08, '#c7c0d6', 700);
       } });
 
       // ---------- the curators' office in the middle: choosing the story, planning the rooms ----------
@@ -4146,13 +4170,13 @@ export const LAYOUTS = {
         for (const [px, pz] of [[-1.2, 0.5], [0.1, 0.6], [1.3, -0.3], [-0.2, -0.6]]) K.P(g, cyl(0.03, 0.03, 0.14, 6), '#5a3b6b', px, y + 0.09, pz);
         K.P(g, box(0.12, 0.1, 0.12), '#fbfaf6', 1.2, y + 0.07, 0.5); K.P(g, sph(0.05, 8, 6), '#2a8c84', 1.2, y + 0.16, 0.5);
       } });
-      sign(K.at(-1.6, 3.24), '新展览模型 · 家在新加坡', 1.6, 0.24, 0, 0.62, 0, { bg: '#5a3b6b', fg: '#ffffff' });
+      sign(K.at(-1.6, 3.24), LL('新展览模型 · 家在新加坡', 'New Show Model · Home in Singapore'), 1.6, 0.24, 0, 0.62, 0, { bg: '#5a3b6b', fg: '#ffffff' });
       K.board(-4.2, 1.7, -3.86, { w: 6.0, h: 2.2, draw: (x, w, h) => {
         x.fillStyle = '#c9a66b'; x.fillRect(0, 0, w, h);
         x.fillStyle = '#fbf7f0'; x.fillRect(w * 0.03, h * 0.05, w * 0.94, h * 0.15);
-        tx(x, '这次的主题：家在新加坡', w * 0.05, h * 0.16, h * 0.09, '#5a3b6b', 900);
-        tx(x, '挑哪些作品？', w * 0.95, h * 0.16, h * 0.07, '#8a6a4a', 700, 'right');
-        const works = [['组屋的窗', '#4d8ff0', 1], ['店屋一条街', '#e8694f', 1], ['小贩中心', '#f2b632', 1], ['邻里的猫', '#5aac5f', 1], ['节日灯笼', '#c0392b', 1], ['奶奶的厨房', '#9b6fe0', 1], ['外星城市', '#6b7a8f', 0], ['冰雪森林', '#9fd3e6', 0]];
+        tx(x, LL('这次的主题：家在新加坡', 'Theme: Home in Singapore'), w * 0.05, h * 0.16, h * 0.09, '#5a3b6b', 900);
+        tx(x, LL('挑哪些作品？', 'Which works?'), w * 0.95, h * 0.16, h * 0.07, '#8a6a4a', 700, 'right');
+        const works = [[LL('组屋的窗', 'HDB Windows'), '#4d8ff0', 1], [LL('店屋一条街', 'Shophouse Street'), '#e8694f', 1], [LL('小贩中心', 'Hawker Centre'), '#f2b632', 1], [LL('邻里的猫', 'Cats Next Door'), '#5aac5f', 1], [LL('节日灯笼', 'Festival Lanterns'), '#c0392b', 1], [LL('奶奶的厨房', "Grandma's Kitchen"), '#9b6fe0', 1], [LL('外星城市', 'Alien City'), '#6b7a8f', 0], [LL('冰雪森林', 'Snow Forest'), '#9fd3e6', 0]];
         const pos = works.map((_, i) => [w * (0.05 + (i % 4) * 0.235), h * (0.28 + Math.floor(i / 4) * 0.36)]);
         x.strokeStyle = '#c0392b'; x.lineWidth = 3; x.beginPath();
         pos.slice(0, 6).forEach(([px, py], i) => { const cx = px + w * 0.1, cy = py + h * 0.04; i ? x.lineTo(cx, cy) : x.moveTo(cx, cy); }); x.stroke();
@@ -4160,19 +4184,19 @@ export const LAYOUTS = {
           const [px, py] = pos[i];
           x.fillStyle = '#ffffff'; x.fillRect(px, py, w * 0.2, h * 0.3);
           x.fillStyle = ok ? c : '#c9ced6'; x.fillRect(px + w * 0.012, py + h * 0.02, w * 0.176, h * 0.17);
-          tx(x, s, px + w * 0.1, py + h * 0.255, h * 0.065, '#2b2f3a', 700, 'center');
+          tx(x, s, px + w * 0.1, py + h * 0.255, h * 0.065, '#2b2f3a', 700, 'center', w * 0.19);
           x.fillStyle = ok ? '#2f8f4e' : '#9aa3ad'; x.beginPath(); x.arc(px + w * 0.185, py + h * 0.03, h * 0.045, 0, 7); x.fill();
           tx(x, ok ? '✓' : '×', px + w * 0.185, py + h * 0.05, h * 0.06, '#ffffff', 900, 'center');
           x.fillStyle = '#e8694f'; x.beginPath(); x.arc(px + w * 0.1, py + h * 0.01, h * 0.02, 0, 7); x.fill();
         });
       } });
-      K.board(1.8, 1.7, -3.86, { w: 2.4, h: 1.5, draw: card('开幕倒计时 3 天', [['✓ 作品都运到了', '#2f8f4e'], ['✓ 修复师检查好了', '#2f8f4e'], ['□ 挂画、打灯', '#c0392b'], ['□ 写好说明牌', '#c0392b'], ['□ 请导览员来试走', '#c0392b']]) });
+      K.board(1.8, 1.7, -3.86, { w: 2.4, h: 1.5, draw: card(LL('开幕倒计时 3 天', 'Opening in 3 Days'), [[LL('✓ 作品都运到了', '✓ All works are here'), '#2f8f4e'], [LL('✓ 修复师检查好了', '✓ Conservators checked'), '#2f8f4e'], [LL('□ 挂画、打灯', '□ Hang and light'), '#c0392b'], [LL('□ 写好说明牌', '□ Write the labels'), '#c0392b'], [LL('□ 请导览员来试走', "□ Guides' trial walk"), '#c0392b']]) });
       A.worker(-9.15, 4.2, H, [[0, D.writer]], { w: 1.8, pc: 'design', color: '#e2d3b8' });
       A.worker(-9.15, 0.6, H, [[0, null]], { w: 1.8, pc: 'kanban', color: '#e2d3b8' });
       K.shelf(9.45, 1.4, { w: 2.6, ry: -H, fill: 'books', color: '#a87d55' });
       K.board(9.86, 1.6, -2.2, { ry: -H, w: 1.8, h: 1.1, draw: (x, w, h) => {
         x.fillStyle = '#fbf7f0'; x.fillRect(0, 0, w, h);
-        tx(x, '展厅墙面颜色', w * 0.07, h * 0.2, h * 0.13, '#5a3b6b', 900);
+        tx(x, LL('展厅墙面颜色', 'Gallery Wall Colours'), w * 0.07, h * 0.2, h * 0.13, '#5a3b6b', 900);
         ['#f3efe8', '#d9cfe8', '#c7e0d9', '#f4dccb', '#2b2140', '#c9d6e8'].forEach((c, i) => { x.fillStyle = c; x.fillRect(w * (0.07 + (i % 3) * 0.3), h * (0.32 + Math.floor(i / 3) * 0.33), w * 0.26, h * 0.27); });
       } });
       K.plant(-9.3, 6.3); K.plant(9.3, 6.3); K.plant(9.3, -3.3);
@@ -4180,15 +4204,15 @@ export const LAYOUTS = {
       // ---------- ④ ⑤ the gallery: half of it still being hung, half already open with a school tour ----------
       K.board(-6.2, 1.75, -16.86, { w: 3.2, h: 1.7, draw: (x, w, h) => {
         x.fillStyle = '#c0457a'; x.fillRect(0, 0, w, h);
-        tx(x, '家在新加坡', w * 0.08, h * 0.42, h * 0.22, '#ffffff', 900);
-        tx(x, '艺术家眼中的家', w * 0.08, h * 0.64, h * 0.1, '#ffe0ea', 700);
-        tx(x, '请勿触摸 · 请勿使用闪光灯', w * 0.08, h * 0.88, h * 0.075, '#ffffff', 700);
+        tx(x, LL('家在新加坡', 'Home in Singapore'), w * 0.08, h * 0.42, h * 0.22, '#ffffff', 900);
+        tx(x, LL('艺术家眼中的家', 'Home, as artists see it'), w * 0.08, h * 0.64, h * 0.1, '#ffe0ea', 700);
+        tx(x, LL('请勿触摸 · 请勿使用闪光灯', "Please Don't Touch · No Flash"), w * 0.08, h * 0.88, h * 0.075, '#ffffff', 700);
       } });
       K.painting(-1.6, 1.6, -16.82, { art: 'shops', w: 2.2, h: 1.4 });
       K.painting(2.6, 1.6, -16.82, { art: 'sea', w: 2.2, h: 1.5 });
       K.painting(6.8, 1.65, -16.82, { art: 'orchid', w: 1.4, h: 1.8 });
       A.lightBar(0, 3.0, -15.9, 16, 8, 0, 0.9);
-      step(4.6, -16.86, '⑤ 开幕导览 · 一起来看', C[4], 0, 2.85);
+      step(4.6, -16.86, LL('⑤ 开幕导览 · 一起来看', '⑤ Opening Tour · Come and See'), C[4], 0, 2.85);
       // the school tour on a bench in front of the sea painting, the docent beside it
       { const g = K.bench(2.4, -13.0, { ry: Math.PI, w: 3.0, color: '#7a5a3c' }); D.tourKids.forEach((k, i) => seatPerson(g, -1.05 + i * 0.7, 0, k, { arms: i === 1 ? -1.4 : -0.3, nod: -0.25 }, 0.49, -0.25)); }
       A.stander(0.3, -12.6, Math.PI + 0.3, D.teacher, { arms: -0.5 });
@@ -4205,11 +4229,11 @@ export const LAYOUTS = {
       K.painting(-9.82, 1.5, -15.0, { ry: H, art: 'boat', w: 1.8, h: 1.2 });
       K.painting(-9.82, 1.25, -11.4, { ry: H, art: 'shops', w: 1.6, h: 1.1, label: false });
       { const t = K.P(K.at(-9.87, -11.0), box(0.02, 0.03, 6.4), '#e8694f', 0, 1.2, 0); t.castShadow = false; }
-      K.board(-9.86, 1.36, -8.9, { ry: H, w: 1.5, h: 0.22, text: '视线高度 · 120 厘米', bg: '#e8694f', fg: '#ffffff' });
+      K.board(-9.86, 1.36, -8.9, { ry: H, w: 1.5, h: 0.22, text: LL('视线高度 · 120 厘米', 'Eye Level · 120 cm'), bg: '#e8694f', fg: '#ffffff' });
       A.ladder(-9.3, -13.0, H);
       { const g = K.at(-3.6, -16.2, 0.15); K.P(g, box(1.5, 1.1, 0.06), '#7a5a3c', 0, 0.58, 0, { rx: -0.22 }); K.P(g, box(1.36, 0.96, 0.02), artMat('orchid'), 0, 0.6, 0.04, { rx: -0.22 }); K.solid(-3.6, -16.2, 1.5, 0.4); }
       A.crate(-6.6, -16.1, 1.6, 0.5, 1.0, 0, '');
-      step(-9.86, -15.6, '④ 布展挂画 · 量好高度', C[3], H);
+      step(-9.86, -15.6, LL('④ 布展挂画 · 量好高度', '④ Hanging the Show · Measure Heights'), C[3], H);
       A.stander(-8.0, -8.4, -H - 0.3, D.light2, { arms: -1.6, nod: -0.5 });
       A.ladder(-7.2, -9.0, 0);
 
@@ -4240,10 +4264,10 @@ export const LAYOUTS = {
         K.P(g, box(1.0, 0.05, 0.4), '#3b3f4a', 0.6, 0.81, 0.05);
         for (let i = 0; i < 8; i++) K.P(g, box(0.03, 0.04, 0.12), i % 3 ? '#9aa3ad' : '#f2b632', 0.2 + i * 0.11, 0.85, 0.05 + (i % 2) * 0.04);
       } });
-      step(-10.14, -12.2, '⑥ 剧场彩排 · 试灯光', C[5], -H);
+      step(-10.14, -12.2, LL('⑥ 剧场彩排 · 试灯光', '⑥ Rehearsal · Testing the Lights'), C[5], -H);
 
       // ---------- ⑦ backstage: make-up, costumes and the stage manager's desk ----------
-      step(-12.2, -3.86, '⑦ 后台准备 · 各就各位', C[6]);
+      step(-12.2, -3.86, LL('⑦ 后台准备 · 各就各位', '⑦ Backstage · Everyone in Place'), C[6]);
       A.vanity(-21.45, 3.4, H, D.dancers[3]);
       A.vanity(-21.45, 1.6, H, D.dancers[4]);
       A.vanity(-21.45, -0.2, H, null);
@@ -4258,9 +4282,9 @@ export const LAYOUTS = {
       } });
       K.board(-16.4, 1.9, -3.86, { w: 3.0, h: 1.3, glow: 0.45, draw: (x, w, h) => {
         x.fillStyle = '#16233a'; x.fillRect(0, 0, w, h);
-        tx(x, '演出倒计时', w / 2, h * 0.24, h * 0.13, '#ffe9b0', 900, 'center');
+        tx(x, LL('演出倒计时', 'Show Countdown'), w / 2, h * 0.24, h * 0.13, '#ffe9b0', 900, 'center');
         tx(x, '15:00', w / 2, h * 0.62, h * 0.32, '#ff7a6b', 900, 'center');
-        tx(x, '舞者 · 灯光 · 音响：各就各位', w / 2, h * 0.88, h * 0.09, '#ffffff', 700, 'center');
+        tx(x, LL('舞者 · 灯光 · 音响：各就各位', 'Dancers · Lights · Sound: Places!'), w / 2, h * 0.88, h * 0.09, '#ffffff', 700, 'center');
       } });
       A.stander(-14.6, 1.8, 0.4, D.dancers[5], { arms: -2.9, tilt: 0.2 });
       A.stander(-13.4, 2.6, -0.8, D.dancers[1], { arms: -0.3, nod: 0.2 });
@@ -4268,10 +4292,10 @@ export const LAYOUTS = {
         K.P(g, box(0.36, 0.06, 0.26), '#fbfaf6', 0.45, 0.81, 0.15); K.P(g, box(0.36, 0.06, 0.02), '#c0392b', 0.45, 0.81, 0.02);
         K.P(g, cyl(0.02, 0.02, 0.4, 6), '#3b3f4a', -0.6, 0.98, -0.1); K.P(g, new THREE.ConeGeometry(0.1, 0.12, 10, 1, true), soft({ color: '#3b3f4a', side: THREE.DoubleSide }), -0.6, 1.2, 0, { rx: 0.6 });
       } });
-      K.board(-10.14, 2.2, 4.0, { ry: -H, w: 2.6, h: 0.5, text: '后台 · 请保持安静', bg: '#26262e', fg: '#ffffff' });
+      K.board(-10.14, 2.2, 4.0, { ry: -H, w: 2.6, h: 0.5, text: LL('后台 · 请保持安静', 'Backstage · Quiet, Please'), bg: '#26262e', fg: '#ffffff' });
 
       // ---------- ⑧ the workshop: everyone has a go, printing with leaves ----------
-      step(-12.2, 7.14, '⑧ 亲手创作 · 艺术属于每个人', C[7]);
+      step(-12.2, 7.14, LL('⑧ 亲手创作 · 艺术属于每个人', '⑧ Make Art · Art Is for Everyone'), C[7]);
       const printTable = (x, z, w = 2.4) => K.table(x, z, { w, d: 1.2, h: 0.62, color: '#fbfaf6', items: (g, h) => {
         [['#e8694f', -0.85], ['#2a9d8f', -0.55], ['#f2b632', -0.25]].forEach(([c, px]) => { K.P(g, cyl(0.12, 0.12, 0.04, 12), '#ffffff', px, h + 0.02, 0.38); K.P(g, cyl(0.1, 0.1, 0.01, 12), c, px, h + 0.045, 0.38); });
         for (const [px, pz, c] of [[0.1, -0.2, '#5aac5f'], [0.6, 0.1, '#e8694f'], [-0.5, -0.1, '#2a9d8f']]) { K.P(g, box(0.5, 0.005, 0.36), '#ffffff', px, h + 0.035, pz); K.P(g, sph(0.08, 8, 6), c, px, h + 0.045, pz, { s: [1.4, 0.1, 0.8] }); }
@@ -4282,14 +4306,14 @@ export const LAYOUTS = {
       A.stander(-13.8, 15.2, Math.PI + 0.6, D.parent, { arms: -0.9, nod: 0.2 });
       K.board(-20.0, 1.6, 7.14, { w: 3.2, h: 1.4, draw: (x, w, h) => {
         x.fillStyle = '#fbf7f0'; x.fillRect(0, 0, w, h);
-        tx(x, '小小艺术家的作品', w / 2, h * 0.17, h * 0.12, '#5a3b6b', 900, 'center');
+        tx(x, LL('小小艺术家的作品', "Little Artists' Work"), w / 2, h * 0.17, h * 0.12, '#5a3b6b', 900, 'center');
         ['#ffd27a', '#b8e3c9', '#bfe0f5', '#f9c6d0', '#e1d2f5', '#ffd2a8'].forEach((c, i) => {
           const px = w * (0.05 + (i % 3) * 0.315), py = h * (0.26 + Math.floor(i / 3) * 0.37);
           x.fillStyle = c; x.fillRect(px, py, w * 0.27, h * 0.32);
           x.fillStyle = ['#5aac5f', '#e8694f', '#2a9d8f'][i % 3]; x.beginPath(); x.ellipse(px + w * 0.135, py + h * 0.16, w * 0.07, h * 0.09, i * 0.6, 0, 7); x.fill();
         });
       } });
-      K.board(-21.86, 1.7, 11.6, { ry: H, w: 3.0, h: 1.4, draw: card('用树叶印画', ['① 给树叶刷上颜料', '② 把树叶按在纸上', '③ 轻轻揭开，看看叶脉', '④ 洗干净手和刷子']) });
+      K.board(-21.86, 1.7, 11.6, { ry: H, w: 3.0, h: 1.4, draw: card(LL('用树叶印画', 'Leaf Printing'), [LL('① 给树叶刷上颜料', '① Paint the leaf'), LL('② 把树叶按在纸上', '② Press it on paper'), LL('③ 轻轻揭开，看看叶脉', '③ Peel it off: see the veins'), LL('④ 洗干净手和刷子', '④ Wash hands and brushes')]) });
       K.sink(-21.45, 15.2, { ry: H, mirror: false });
       A.easel(-11.0, 15.4, -H + 0.5, 1.0, 0.8, 'dots');
       K.plant(-21.3, 16.3); K.plant(-10.7, 7.7);

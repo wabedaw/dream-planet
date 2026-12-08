@@ -356,6 +356,13 @@ export const sfx = {
     voice({ f: 55, f2: 40, t, a: 0.4, d: 1.8, v: 0.18 });
     hiss({ t: t + 0.8, a: 0.2, d: 1.3, v: 0.07, f: 400, f2: 3200, q: 0.6 });
   },
+  // the Wonder Door opening: a rising shimmer over a soft whoosh
+  portal() {
+    if (!ok()) return; const t = now();
+    hiss({ t, a: 0.3, d: 1.2, v: 0.08, f: 400, f2: 4200, q: 0.7 });
+    [72, 76, 79, 83, 86, 91, 95, 98].forEach((m, k) => bell(mtof(m), t + 0.15 + k * 0.07, 0.055, { d: 1.1, pan: k % 2 ? 0.35 : -0.35 }));
+    chord([60, 67, 71, 76], t + 0.6, 0.03, 2.2, 'sine');
+  },
   blip(k = 0) { if (!ok()) return; voice({ type: 'square', f: 660 + k * 55, t: now(), a: 0.003, d: 0.05, v: 0.035, lp: 3000 }); },
 };
 

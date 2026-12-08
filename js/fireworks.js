@@ -1,6 +1,7 @@
 // Fireworks over Marina Bay. Each career the explorer finishes earns one show; it is launched from the little
 // console on the waterfront beside the hotel towers, after dark. Three barges on the bay send the rockets up.
 import * as THREE from './three.js';
+import { LL } from './i18n.js';
 import { P, box, cyl, sph, glowMat, signMat, bake, canvasTex } from './builds.js';
 import { polar, orient, tangentToward } from './world.js';
 
@@ -49,7 +50,7 @@ export function createFireworks({ scene, renderer, R, world, camera, sfx }) {
   const button = P(con, sph(0.13, 16, 10), glowMat('#ff3b3b', 0.6), 0, 0.95, 0.04, { s: [1, 0.55, 1], noShadow: true });
   P(con, box(0.05, 1.1, 0.05), '#2d3b4a', -0.38, 1.35, -0.2);
   P(con, box(0.05, 1.1, 0.05), '#2d3b4a', 0.38, 1.35, -0.2);
-  const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), signMat('烟花台', { bg: '#1f2a52', fg: '#ffd76a', aspect: 2.6, glow: 0.55, double: true }));
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), signMat(LL('烟花台', 'Fireworks Stand'), { bg: '#1f2a52', fg: '#ffd76a', aspect: 2.6, glow: 0.55, double: true }));
   sg.position.set(0, 1.95, -0.2); sg.rotation.y = Math.PI; con.add(sg);   // read from the promenade, behind the console
   orient(con, spot, toBay, 0);
   scene.add(con);
