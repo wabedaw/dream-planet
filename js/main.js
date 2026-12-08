@@ -111,6 +111,19 @@ const inside = createInside({
   openTest: (job, items, opts, after) => runTest(job, items, opts, after),
   requestExit: () => leaveBuilding(),
 });
+// on Egypt, the inside of the Great Pyramid: a scene of its own too, entered by the steps on its north face
+const tomb = EGYPT ? (await import('./egypt/tomb.js')).createTomb({
+  camera, player,
+  mode: () => mode,
+  toast: (m, ms) => toast(m, ms),
+  addPoints: n => addPoints(n),
+  renderPrompt: () => renderPrompt(),
+  footstep: (surf, side) => sfx.step(surf, side),
+  requestExit: () => leaveTomb(),
+}) : null;
+// whichever indoor scene is open (a career building or the pyramid), or null outdoors
+const indoor = () => (inside.active ? inside : tomb && tomb.active ? tomb : null);
+const PYR_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 2.5 20h19z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/><path d="M10.4 20v-3.6h3.2V20z" fill="#fff"/></svg>';
 
 const tmp = new V3(), tmp2 = new V3(), tmp3 = new V3(), right = new V3(), want = new V3();
 const _q = new THREE.Quaternion(), _axis = new V3(), _m = new THREE.Matrix4();
@@ -168,7 +181,7 @@ const keys = new Set();
 const joy = { x: 0, y: 0 };
 addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('input, textarea')) return;
-  if (e.code === 'Escape') { if (portal.active) { leavePortal(); return; } if (mode === 'ride') { if (document.querySelector('.overlay:not(.hidden)')) closeOverlays(); else endRide(); return; } if (mode === 'play' && inside.closeTalk()) return; closeOverlays(); return; }
+  if (e.code === 'Escape') { if (portal.active) { leavePortal(); return; } if (mode === 'ride') { if (document.querySelector('.overlay:not(.hidden)')) closeOverlays(); else endRide(); return; } if (mode === 'play' && indoor() && indoor().closeTalk()) return; closeOverlays(); return; }
   if (mode === 'ride') { if (['Space', 'Enter', 'KeyE', 'ArrowUp', 'KeyW'].includes(e.code)) { e.preventDefault(); ride.fast = true; } return; }
   if (mode !== 'play') return;
   keys.add(e.code);
@@ -196,7 +209,7 @@ canvas.addEventListener('pointermove', e => {
   pd.lx = e.clientX; pd.ly = e.clientY;
   if (!pd.drag) return;
   if (mode === 'create') { creatorYaw += dx * 0.012; return; }
-  if (inside.active) { inside.drag(dx, dy); return; }
+  if (indoor()) { indoor().drag(dx, dy); return; }
   _q.setFromAxisAngle(P.pos, -dx * 0.0065);
   camH.applyQuaternion(_q);
   ortho(camH, P.pos);
@@ -205,7 +218,7 @@ canvas.addEventListener('pointermove', e => {
 });
 const endPointer = e => {
   if (!pd || e.pointerId !== pd.id) return;
-  if (!pd.drag && mode === 'play') (inside.active ? inside.pick : pick)(e.clientX, e.clientY);
+  if (!pd.drag && mode === 'play') (indoor() ? indoor().pick : pick)(e.clientX, e.clientY);
   if (ride) ride.fast = false;
   pd = null;
 };
@@ -214,7 +227,7 @@ canvas.addEventListener('pointercancel', () => { pd = null; if (ride) ride.fast 
 canvas.addEventListener('wheel', e => {
   if (mode !== 'play' && mode !== 'ride') return;
   e.preventDefault();
-  if (inside.active) { inside.zoom(e.deltaY); return; }
+  if (indoor()) { indoor().zoom(e.deltaY); return; }
   cam.zoom = Math.max(0.5, Math.min(1.45, cam.zoom * (1 + e.deltaY * 0.001)));
 }, { passive: false });
 
@@ -342,7 +355,7 @@ function occluded(p) {
 }
 function updateLabels() {
   // (and while the fireworks are on, so nothing floats in front of them)
-  const show = mode === 'play' && !inside.active && !showView;
+  const show = mode === 'play' && !indoor() && !showView;
   // labels fade out as they reach the top bar instead of sliding under its buttons
   const topB = show ? $('.topbar').getBoundingClientRect().bottom : 0;
   for (const L of labels) {
@@ -380,11 +393,12 @@ function refreshLmLabels() {
   });
 }
 addLabel('tag bus', `<i style="--jc:#d8455a">${FW_ICON}</i><span><small>${TXT.fwWhere}</small><b>${LL('烟花台', 'Fireworks Stand')}</b></span>`, out => out.copy(fw.spot).multiplyScalar(R + 2.9), 34);
+if (tomb) addLabel('tag bus', `<i style="--jc:#c8963e">${PYR_ICON}</i><span><small>${LL('可以进去参观', 'Open to visitors')}</small><b>${LL('大金字塔入口', 'Great Pyramid entrance')}</b></span>`, out => out.copy(W.PYRAMID_DOOR.dir).multiplyScalar(R + 2.4), 30);
 addLabel('tag bus', `<i style="--jc:#4b4fc4">${DOOR_ICON}</i><span><small>${LL('去别的星球', 'To other planets')}</small><b>${LL('任意门', 'Wonder Door')}</b></span>`, out => out.copy(portal.door.dir).multiplyScalar(R + 4.4), 40);
 world.busStops.forEach(s => addLabel('tag bus', `<i style="--jc:#4fa63a">${ICONS.bus}</i><span><small>${TXT.stopSmall(s)}</small><b>${s.name}</b></span>`, out => out.copy(s.dir).multiplyScalar(R + 3.4), 34));
 
 // ---------- per-frame updates ----------
-let nearSite = null, nearStop = null, nearFw = false, nearDoor = false;
+let nearSite = null, nearStop = null, nearFw = false, nearDoor = false, nearTomb = false;
 function updatePlayer(dt) {
   let ix = joy.x, iz = joy.y;
   if (keys.has('KeyW') || keys.has('ArrowUp')) iz += 1;
@@ -433,7 +447,8 @@ function updatePlayer(dt) {
   if (!ns) for (const s of world.busStops) if (P.pos.dot(s.dir) > Math.cos(2.6 / R)) nb = s;
   const nf = !ns && !nb && P.pos.dot(fw.spot) > Math.cos(2.0 / R);
   const nd = !ns && !nb && !nf && P.pos.dot(portal.door.dir) > Math.cos(2.4 / R);
-  if (ns !== nearSite || nb !== nearStop || nf !== nearFw || nd !== nearDoor) { nearSite = ns; nearStop = nb; nearFw = nf; nearDoor = nd; renderPrompt(); }
+  const nt = !ns && !nb && !nf && !nd && !!tomb && P.pos.dot(W.PYRAMID_DOOR.dir) > Math.cos(2.2 / R);
+  if (ns !== nearSite || nb !== nearStop || nf !== nearFw || nd !== nearDoor || nt !== nearTomb) { nearSite = ns; nearStop = nb; nearFw = nf; nearDoor = nd; nearTomb = nt; renderPrompt(); }
   updateWhere(dt);
   // landmark check-ins
   for (const l of world.landmarks) {
@@ -461,8 +476,10 @@ function arrive() {
 }
 
 function interact() {
-  if (inside.active) inside.interact();
+  const ir = indoor();
+  if (ir) ir.interact();
   else if (nearSite) openSite(nearSite);
+  else if (nearTomb) openTomb();
   else if (nearStop) openBus(nearStop);
   else if (nearFw) fireworks();
   else if (nearDoor) openPortal();
@@ -683,6 +700,8 @@ const XI = {
   star: '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5l5.8 12 13.2 1.9-9.6 9.2 2.3 13L24 34.8 12.3 41.1l2.3-13L5 18.9l13.2-1.9z" fill="#fff"/></svg>',
 };
 // a spot just outside a landmark, on the side facing the explorer
+// landmarks checked in on this planet (a save can hold names from an older map)
+const lmGot = () => world.landmarks.filter(l => state.lm.includes(l.id)).length;
 function approach(l) {
   const d = l.spots.reduce((b, s) => s.dot(P.pos) > b.dot(P.pos) ? s : b);
   const t = tangentToward(d, P.pos.dot(d) > 0.9999 ? NORTH : P.pos), a = l.r + 2.2 / R;
@@ -696,7 +715,7 @@ function renderExplore() {
   if (lms.length) {
     const near = l => Math.max(...l.spots.map(d => d.dot(P.pos)));
     const l = lms.sort((a, b) => near(b) - near(a))[0];
-    x = { i: ICONS.pin, c: l.color, t: LL(`地标打卡 ${state.lm.length}/${world.landmarks.length}`, `Landmarks ${state.lm.length}/${world.landmarks.length}`), s: LL(`离你最近：${l.name}`, `Nearest: ${l.name}`), go: () => { setTarget(approach(l), null); toast(LL(`出发去${l.name}……`, `Off to ${l.name}…`)); } };
+    x = { i: ICONS.pin, c: l.color, t: LL(`地标打卡 ${lmGot()}/${world.landmarks.length}`, `Landmarks ${lmGot()}/${world.landmarks.length}`), s: LL(`离你最近：${l.name}`, `Nearest: ${l.name}`), go: () => { setTarget(approach(l), null); toast(LL(`出发去${l.name}……`, `Off to ${l.name}…`)); } };
   } else if (nm) x = { i: XI.friend, c: '#2a8c84', t: LL(`认识新朋友 ${state.met.length}/${NPCS.length}`, `New friends ${state.met.length}/${NPCS.length}`), s: LL(`下一位：${nm.name}`, `Next: ${nm.name}`), go: () => { setTarget(nm.pos.clone(), null); toast(LL(`去找${nm.name}聊聊天……`, `Going to say hi to ${nm.name}…`)); } };
   else {
     const left = world.stars.filter(s => s.alive);
@@ -718,9 +737,9 @@ function updateWhere(dt) {
 }
 
 function renderPrompt() {
-  if (inside.active) return inside.renderPrompt();
+  if (indoor()) return indoor().renderPrompt();
   const el = $('#prompt');
-  if ((!nearSite && !nearStop && !nearFw && !nearDoor) || mode !== 'play' || (nearFw && fw.active)) { el.classList.add('hidden'); return; }
+  if ((!nearSite && !nearStop && !nearFw && !nearDoor && !nearTomb) || mode !== 'play' || (nearFw && fw.active)) { el.classList.add('hidden'); return; }
   if (nearSite) {
     const j = nearSite.job;
     el.style.setProperty('--jc', j.color);
@@ -731,6 +750,10 @@ function renderPrompt() {
     el.style.setProperty('--jc', '#d8455a');
     $('#promptText').innerHTML = `<i>${FW_ICON}</i><span><b>${TXT.fwName}</b><small>${fw.active ? LL('烟花表演中……', 'Show in progress…') : left ? LL(`还可以放 ${left} 场烟花${state.night ? '' : ' · 要在晚上放'}`, `${left} show${left === 1 ? '' : 's'} to launch${state.night ? '' : ' · after dark'}`) : LL('每完成一个职业，就能放一场烟花', 'Each career you finish earns one show')}</small></span>`;
     $('#promptBtn').innerHTML = LL('放烟花', 'Launch') + ' <kbd>E</kbd>';
+  } else if (nearTomb) {
+    el.style.setProperty('--jc', '#c8963e');
+    $('#promptText').innerHTML = `<i>${PYR_ICON}</i><span><b>${LL('胡夫金字塔', 'Great Pyramid of Khufu')}</b><small>${LL('走进去，看看里面的通道和墓室', 'Walk in to see its passages and chambers')}</small></span>`;
+    $('#promptBtn').innerHTML = LL('进去看看', 'Go inside') + ' <kbd>E</kbd>';
   } else if (nearDoor) {
     el.style.setProperty('--jc', '#4b4fc4');
     $('#promptText').innerHTML = `<i>${DOOR_ICON}</i><span><b>${LL('任意门', 'Wonder Door')}</b><small>${LL('打开它，去别的星球看看', 'Open it to visit other planets')}</small></span>`;
@@ -782,6 +805,43 @@ function leaveBuilding() {
       P.fwd.copy(away.lengthSq() > 1e-10 ? away.normalize() : tangentToward(P.pos, NORTH));
       camH.copy(P.fwd); snapCam = true;
     }
+    P.speed = 0; P.target = null; P.targetSite = null;
+    mode = 'play'; doorBusy = false;
+    refreshHUD(); renderPrompt();
+    $('#fade').classList.remove('on');
+  }, 420);
+}
+// the Great Pyramid: in by the steps on its north face and the robbers' tunnel, out the same way
+function openTomb() {
+  if (mode !== 'play' || doorBusy || !tomb) return;
+  doorBusy = true; mode = 'menu';
+  keys.clear(); joy.x = joy.y = 0; P.speed = 0;
+  P.target = null; P.targetSite = null; P.route = []; world.marker.visible = false;
+  renderPrompt();
+  sfx.door();
+  $('#fade').classList.add('on');
+  setTimeout(() => {
+    for (const L of labels) L.el.style.display = 'none';
+    tomb.enter();
+    mode = 'play'; doorBusy = false;
+    renderPrompt();
+    $('#fade').classList.remove('on');
+  }, 420);
+}
+function leaveTomb() {
+  if (!tomb || !tomb.active || doorBusy) return;
+  doorBusy = true; mode = 'menu';
+  keys.clear(); joy.x = joy.y = 0;
+  sfx.close();
+  $('#fade').classList.add('on');
+  setTimeout(() => {
+    tomb.leave();
+    player.root.scale.setScalar(PLAYER_S);
+    scene.add(player.root);
+    // back at the foot of the steps, looking out across the plateau
+    P.pos.copy(W.PYRAMID_DOOR.dir);
+    P.fwd.copy(tangentToward(P.pos, START));
+    camH.copy(P.fwd); snapCam = true;
     P.speed = 0; P.target = null; P.targetSite = null;
     mode = 'play'; doorBusy = false;
     refreshHUD(); renderPrompt();
@@ -999,7 +1059,7 @@ function openPassport() {
       <h2>${esc(state.name)}</h2>
       <p class="pp-title">${top ? LL(`称号：<b>${top.title}</b>（${top.name}最闪亮）`, `Title: <b>${top.title}</b> (best at ${top.name})`) : LL('称号：新来的探险家', 'Title: New Explorer')}</p>
       ${wishes().length ? `<p class="pp-wish">${LL('心愿职业：', 'Dream jobs: ')}<b>${wishes().map(j => j.job).join(LL('、', ', '))}</b></p>` : ''}
-      <div class="pp-stats"><span><b>${state.points}</b>${LL('梦想值', 'Dream Points')}</span><span><b>${doneCount()}/${JOBS.length}</b>${LL('职业体验', 'Careers')}</span><span><b>${state.lm.length}/${world.landmarks.length}</b>${LL('地标', 'Landmarks')}</span><span><b>${state.met.length}/${NPCS.length}</b>${LL('新朋友', 'Friends')}</span></div>
+      <div class="pp-stats"><span><b>${state.points}</b>${LL('梦想值', 'Dream Points')}</span><span><b>${doneCount()}/${JOBS.length}</b>${LL('职业体验', 'Careers')}</span><span><b>${lmGot()}/${world.landmarks.length}</b>${LL('地标', 'Landmarks')}</span><span><b>${state.met.length}/${NPCS.length}</b>${LL('新朋友', 'Friends')}</span></div>
       ${radar(v)}
       <ul class="sk">${SKILLS.map(s => `<li><span>${s.name}</span><i><b style="width:${v[s.id]}%;background:${s.color}"></b></i><em>${v[s.id]}</em></li>`).join('')}</ul>
     </div>
@@ -1062,7 +1122,7 @@ $('#btnNight').addEventListener('click', toggleNight);
 showNightBtn();
 $('#btnQuickSound').addEventListener('click', () => { const on = !(state.sound || state.music); toggleSound('music', on); toggleSound('sound', on); });
 refreshSound();
-$('#btnLook').addEventListener('click', () => { if (inside.active || ride) return; sfx.click(); startCreator(); });
+$('#btnLook').addEventListener('click', () => { if (indoor() || ride) return; sfx.click(); startCreator(); });
 let resetArmed = 0;
 $('#btnReset').addEventListener('click', e => {
   if (Date.now() - resetArmed < 4000) { wipe(); location.reload(); return; }
@@ -1166,18 +1226,19 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   T += dt;
   // lamps and screens glow brighter outdoors at night, never inside the buildings
-  GLOW.value = inside.active || portal.active ? 1 : 1 + Math.max(0, night.k) * 1.8;
+  GLOW.value = indoor() || portal.active ? 1 : 1 + Math.max(0, night.k) * 1.8;
   if (portal.active) {
     portal.update(dt);
     renderer.render(portal.scene, portal.camera);
     requestAnimationFrame(frame);
     return;
   }
-  if (inside.active) {
-    inside.update(dt, T, mode === 'play' ? moveInput() : null);
+  const ir = indoor();
+  if (ir) {
+    ir.update(dt, T, mode === 'play' ? moveInput() : null);
     const ms = mode === 'play' ? 'inside' : mode === 'modal' ? 'game' : 'menu';
     if (ms !== musicScene) { musicScene = ms; setMusicScene(ms); }
-    renderer.render(inside.scene, camera);
+    renderer.render(ir.scene, camera);
     requestAnimationFrame(frame);
     return;
   }
@@ -1204,7 +1265,7 @@ function frame() {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
-if (location.hash === '#debug') window.__dp = { W, renderer, world, P, state, inside, scene, camera, cam, fw, night, snap: () => { camH.copy(P.fwd); snapCam = true; }, enter: id => openSite(world.sites.find(s => s.job.id === id)), portal, openPortal, openBus, rideBus, get ride() { return ride; }, get mode() { return mode; } };
+if (location.hash === '#debug') window.__dp = { W, renderer, world, P, state, inside, scene, camera, cam, fw, night, snap: () => { camH.copy(P.fwd); snapCam = true; }, enter: id => openSite(world.sites.find(s => s.job.id === id)), portal, openPortal, openBus, rideBus, get ride() { return ride; }, get mode() { return mode; }, tomb, openTomb, leaveTomb };
 mode = 'title';
 $('#loading').classList.add('hidden');
 if (CAME_FROM && state.look) {

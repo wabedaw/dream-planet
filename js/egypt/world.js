@@ -17,6 +17,8 @@ import * as CT from './centres.js';
 import * as PR from './props.js';
 export { R, NORTH, polar, tangentToward, orient };
 export const START = LY.START, START_LOOK = LY.START_LOOK, WONDER = LY.WONDER;
+// the way into the Great Pyramid: the steps up to the robbers' tunnel, in the middle of its north face
+export const PYRAMID_DOOR = (() => { const p = LY.PYR[0], f = LY.down(p.dir); return { dir: spot(p.dir, f, 0, p.base / 2 + 1.1).dir, facing: f }; })();
 
 const V3 = THREE.Vector3;
 const LITE = matchMedia('(pointer: coarse)').matches, LEAF_DETAIL = LITE ? 1 : 2;
@@ -267,6 +269,8 @@ const TOWNS = [
 const LOTS = [circle(LY.pos(sOf(LY.KARNAK), westOf(LY.KARNAK) + 1.76), 6.6), circle(LY.ABU, 5.6), circle(LY.SUEZ_VIEW, 1.6)];
 const PLAZA = circle(LY.PLAZA_C, LY.PLAZA_R), PL_T1 = down(LY.PLAZA_C), PL_T2 = new V3().crossVectors(LY.PLAZA_C, PL_T1);
 const GIZA_Z = circle(G(7, -7), 19.5);
+// the sand round the plaza and the museum, north of the pyramids, is Giza too
+const GIZA_N = circle(G(-1, 16), 13);
 const OASES = [circle(LY.SIWA, 7.2), circle(LY.BAHARIYA, 4.4), ...SMALL.map(o => o.z)];
 const WHITE_Z = circle(LY.WHITE, 8.5);
 // the green fields: a wide strip each side of the Nile, and the delta between and beside its branches
@@ -403,7 +407,8 @@ export function whereName(d) {
   if (k === 'nile' || k === 'branch' || k === 'bank') return LL('尼罗河', 'River Nile');
   for (const t of TOWNS) if (inC(d, t.z)) return t.name;
   if (k === 'farm') return s < LY.APEX_S ? LL('尼罗河三角洲', 'Nile Delta') : LL('尼罗河谷', 'Nile Valley');
-  if (k === 'plateau' || inC(d, GIZA_Z)) return LL('吉萨高原', 'Giza Plateau');
+  if (k === 'prom') return TOWNS[1].name;   // the corniche is Alexandria's seafront
+  if (k === 'plateau' || inC(d, GIZA_Z) || inC(d, GIZA_N)) return LL('吉萨高原', 'Giza Plateau');
   if (inC(d, OASES[1])) return LL('拜哈里耶绿洲', 'Bahariya Oasis');
   if (k === 'oasis') return LL('沙漠绿洲', 'Desert Oasis');
   if (k === 'dune') return LL('大沙海', 'Great Sand Sea');
@@ -793,7 +798,7 @@ export function buildWorld(scene) {
     landmark('bazaar', [LY.BAZAAR], 4.6, 4.2);
   }
 
-  // ----- Alexandria: the fort on its spit and the seafront -----
+  // ----- Alexandria: the fort on its headland and the seafront -----
   {
     const g = cluster(LY.QAITBAY, 4, 5);
     add(g, AN.qaitbay(), LY.QAITBAY, tangentToward(LY.QAITBAY, LY.coast(LY.QB_W, 9)));

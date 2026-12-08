@@ -25,6 +25,7 @@ export const northOf = down;
 export const at = (c, west, north) => spot(c, down(c), west, north).dir;
 export const thph = d => [Math.acos(Math.max(-1, Math.min(1, d.y))), Math.atan2(d.z, d.x)];
 const bump = (x, c, r) => Math.exp(-(((x - c) / r) ** 2));
+const plateau = (x, c, r) => Math.exp(-(((x - c) / r) ** 4));   // a bump with a flat top
 const clamp01 = x => Math.max(0, Math.min(1, x));
 
 // ---------- the Nile ----------
@@ -48,10 +49,10 @@ export const DAMIETTA = [[APEX_S, NILE_C(APEX_S)], [-26, -20.8], [-29.5, -23.6],
 // ---------- the Mediterranean ----------
 // a long sea lying across the river's circle beyond the delta, along the great circle s = S_MED from w = MED_W0 to
 // MED_W1. medFront(w) is how far its southern shore, the coast of Egypt, is from that line (the delta pushes out into
-// the sea, and Qaitbay stands on a spit); medBack(w) is its far shore. Both in units.
+// the sea, and Qaitbay stands on a broad headland); medBack(w) is its far shore. Both in units.
 export const S_MED = -44, MED_W0 = -39, MED_W1 = 38, QB_W = 14;
 const medEnd = w => Math.sqrt(clamp01((w - MED_W0) / 6) * clamp01((MED_W1 - w) / 6));
-export const medFront = w => medEnd(w) * (8.4 + 0.5 * Math.sin(w * 0.31 + 0.5) + 0.35 * Math.sin(w * 0.77 + 1) - 1.6 * bump(w, -16, 9) - 2.4 * bump(w, QB_W, 1.5));
+export const medFront = w => medEnd(w) * (8.4 + 0.5 * Math.sin(w * 0.31 + 0.5) + 0.35 * Math.sin(w * 0.77 + 1) - 1.6 * bump(w, -16, 9) - 3.4 * plateau(w, QB_W + 0.5, 6));
 export const medBack = w => medEnd(w) * (6 + 0.6 * Math.sin(w * 0.23 + 2) + 0.4 * Math.sin(w * 0.6));
 // the sea's line, and the way from it towards the land (towards larger s)
 const MED_C = new V3(Math.sin(S_MED / R), Math.cos(S_MED / R), 0), MED_N = new V3(Math.cos(S_MED / R), -Math.sin(S_MED / R), 0);
@@ -65,8 +66,8 @@ export const BEACH_W = [19, 32];             // the beaches west of Alexandria
 
 // ---------- Alexandria ----------
 export const LIB = coast(5, 4.7);            // the Bibliotheca Alexandrina, looking out to sea
-export const QAITBAY = coast(QB_W, 0.9);     // the fort on its spit, its gate to the town
-export const ALEX = coast(12.5, 6.8);        // the town, behind the library and the fort
+export const QAITBAY = coast(QB_W, 5.2);     // the fort on its headland, sea on three sides, its gate to the town
+export const ALEX = coast(12, 9.4);          // the town, behind the library and the fort
 
 // ---------- the Suez Canal, the Red Sea and Sinai, east of the river ----------
 // the canal, from the sea at Port Said down to the top of the Red Sea, as [s, w]

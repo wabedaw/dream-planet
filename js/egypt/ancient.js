@@ -6,6 +6,7 @@ import * as THREE from '../three.js';
 import { P, live, canvasTex } from '../builds.js';
 import { soft } from '../toon.js';
 import { noise3 } from '../nature.js';
+import { R as SR } from '../sphere.js';
 
 const V3 = THREE.Vector3, PI = Math.PI, TAU = PI * 2;
 // builds.js's box / cyl / sph with every option passed through (segments, open ends, partial sweeps)
@@ -311,12 +312,16 @@ export function pyramid(base = 8, h = 5.1, kind = Math.abs(base - 7.6) < 0.05 ? 
   const ring = [];
   for (let i = 0; i <= N; i++) { const s = S(i * hc) * (i ? 1 - 0.014 * r() : 1); ring.push({ s, c: Math.min(s * 0.45, s * 0.035 + 0.05 + 0.1 * r() * k) }); }
   const oct = ({ s, c }) => [[s, -s + c], [s, s - c], [s - c, s], [-s + c, s], [-s, s - c], [-s, -s + c], [-s + c, -s], [s - c, -s]];
+  // a course's outline: each long side cut into NS pieces so the course can follow the ground's curve along it
+  const NS = Math.max(1, Math.round(base / 1.6));
+  const outline = rg => { const o = oct(rg), pts = []; for (let q = 0; q < 8; q++) { const [ax, az] = o[q], [bx, bz] = o[(q + 1) % 8], n = q % 2 ? 1 : NS; for (let t = 0; t < n; t++) pts.push([ax + (bx - ax) * t / n, az + (bz - az) * t / n]); } return pts; };
   const rp = [], ru = [], gp = [], tp = [], UP = new V3(0, 1, 0), granite = kind === 'menkaure' ? 3 : 0;
   for (let i = 0; i < N; i++) {
-    const y0 = i * hc, y1 = y0 + hc, o = oct(ring[i]), row = r() * 8 | 0, v0 = row / 8 + 0.004, v1 = (row + 1) / 8 - 0.004;
+    // the bottom course goes a little into the sand
+    const y0 = i ? i * hc : -0.12, y1 = (i + 1) * hc, o = outline(ring[i]), M = o.length, row = r() * 8 | 0, v0 = row / 8 + 0.004, v1 = (row + 1) / 8 - 0.004;
     let along = r() * 4;
-    for (let q = 0; q < 8; q++) {
-      const [ax, az] = o[q], [bx, bz] = o[(q + 1) % 8], len = Math.hypot(bx - ax, bz - az), u0 = along / TW, u1 = (along + len) / TW;
+    for (let q = 0; q < M; q++) {
+      const [ax, az] = o[q], [bx, bz] = o[(q + 1) % M], len = Math.hypot(bx - ax, bz - az), u0 = along / TW, u1 = (along + len) / TW;
       along += len;
       const out = new V3(ax + bx, 0, az + bz), P0 = [ax, y0, az], P1 = [bx, y0, bz], P2 = [bx, y1, bz], P3 = [ax, y1, az];
       const [pp, uu] = i < granite ? [gp, null] : [rp, ru];
@@ -324,14 +329,18 @@ export function pyramid(base = 8, h = 5.1, kind = Math.abs(base - 7.6) < 0.05 ? 
       tri(pp, uu, P0, P2, P3, [u0, v0], [u1, v1], [u0, v1], out);
     }
     if (i < N - 1) {
-      const n = oct(ring[i + 1]);
-      for (let q = 0; q < 8; q++) {
-        const a = o[q], c = o[(q + 1) % 8], d = n[(q + 1) % 8], e = n[q];
+      const n = outline(ring[i + 1]);
+      for (let q = 0; q < M; q++) {
+        const a = o[q], c = o[(q + 1) % M], d = n[(q + 1) % M], e = n[q];
         tri(tp, null, [a[0], y1, a[1]], [c[0], y1, c[1]], [d[0], y1, d[1]], 0, 0, 0, UP);
         tri(tp, null, [a[0], y1, a[1]], [d[0], y1, d[1]], [e[0], y1, e[1]], 0, 0, 0, UP);
       }
-    } else for (let q = 1; q < 7; q++) tri(tp, null, [o[0][0], y1, o[0][1]], [o[q][0], y1, o[q][1]], [o[q + 1][0], y1, o[q + 1][1]], 0, 0, 0, UP);
+    } else for (let q = 1; q < M - 1; q++) tri(tp, null, [o[0][0], y1, o[0][1]], [o[q][0], y1, o[q][1]], [o[q + 1][0], y1, o[q + 1][1]], 0, 0, 0, UP);
   }
+  // the planet curves away under a wide base (more than a unit at the Great Pyramid's corners): every point goes down
+  // by the curve below it, so the courses follow the ground and the bottom one sits on the sand all the way round
+  const sag = (x, z) => SR - Math.sqrt(SR * SR - x * x - z * z);
+  for (const pp of [rp, gp, tp]) for (let i = 0; i < pp.length; i += 3) pp[i + 1] -= sag(pp[i], pp[i + 2]);
   P(g, geoOf(rp, ru), LIME());
   P(g, geoOf(tp), '#efd8a6');
   if (gp.length) P(g, geoOf(gp), '#b97862');
@@ -342,7 +351,7 @@ export function pyramid(base = 8, h = 5.1, kind = Math.abs(base - 7.6) < 0.05 ? 
     for (let q = 0; q < 10; q++) {
       const side = q % 4, t = (r() - 0.5) * 1.5 * s, d = s + 0.03 * k, w = (0.25 + r() * 0.3) * k;
       const [px, pz, ry] = [[t, d, 0], [d, t, PI / 2], [t, -d, PI], [-d, t, -PI / 2]][side];
-      P(g, box(w, 0.13 * k, 0.12 * k), '#f3e6c8', px, yTop - 0.06 * k, pz, { ry });
+      P(g, box(w, 0.13 * k, 0.12 * k), '#f3e6c8', px, yTop - 0.06 * k - sag(px, pz), pz, { ry });
     }
   } else if (kind === 'menkaure') {
     const s = S(yTop);
@@ -352,13 +361,29 @@ export function pyramid(base = 8, h = 5.1, kind = Math.abs(base - 7.6) < 0.05 ? 
     for (let q = 0; q < 3; q++) P(g, box(0.16 * k, 0.1 * k, 0.12 * k), '#e2c690', (r() - 0.5) * 0.2 * k, yTop + 0.05 * k, (r() - 0.5) * 0.2 * k, { ry: r() * 3 });
   }
   // the entrance: a dark doorway in a frame of big stones under a chevron of leaning slabs, lying in the north face
-  const ye = h * 0.12, en = new THREE.Group();
-  en.position.set(0.3 * k, ye, b * (1 - ye / h) + b * hc / h); en.rotation.x = -(PI / 2 - Math.atan2(h, b)); g.add(en);
+  // (the Great Pyramid's is 17 m up and 7.9 m east of the middle; east is -x)
+  const ye = h * 0.12, xe = kind === 'khufu' ? -0.0343 * base : 0.3 * k, ze = b * (1 - ye / h) + b * hc / h, en = new THREE.Group();
+  const face = (x, z) => Math.atan(h / b + z / Math.sqrt(SR * SR - x * x - z * z));   // the face's slope after the curve
+  en.position.set(xe, ye - sag(xe, ze), ze); en.rotation.x = -(PI / 2 - face(xe, ze)); g.add(en);
   P(en, box(0.52 * k, 0.6 * k, 0.16 * k), '#f0d9a8', 0, 0.26 * k, 0);
   P(en, box(0.24 * k, 0.34 * k, 0.06 * k), '#3b2a1c', 0, 0.2 * k, 0.07 * k);
   for (const sd of [-1, 1]) {
     P(en, box(0.36 * k, 0.1 * k, 0.16 * k), '#f5e2b6', sd * 0.13 * k, 0.6 * k, 0.01, { rz: -sd * 0.6 });
     P(en, box(0.44 * k, 0.1 * k, 0.16 * k), '#ead19e', sd * 0.17 * k, 0.74 * k, -0.01, { rz: -sd * 0.6 });
+  }
+  if (kind === 'khufu') {
+    // the way in today: the tunnel cut low in the middle of the north face, about 7 m up, with steps up the courses
+    // to it and a little sign (made bigger than life, so an explorer can walk in)
+    const yt = h * 0.048, zt = b * (1 - yt / h) + b * hc / h, tn = new THREE.Group();
+    tn.position.set(0, yt - sag(0, zt), zt); tn.rotation.x = -(PI / 2 - face(0, zt)); g.add(tn);
+    P(tn, box(0.95, 1.05, 0.2), '#e2c690', 0, 0.42, -0.02);
+    P(tn, box(0.62, 0.8, 0.22), '#2a1d14', 0, 0.38, 0.01);
+    for (let q = 0; q < 5; q++) P(tn, box(0.16 + r() * 0.1, 0.12, 0.2), '#d9bb84', (r() - 0.5) * 0.8, 0.84 + r() * 0.12, 0, { rz: (r() - 0.5) * 0.5 });
+    const st = grp(g, 0, -sag(0, b + 0.4), b + 0.18);
+    for (let q = 0; q < 4; q++) P(st, box(1.0, 0.12, 0.3), '#e8d3a4', 0, 0.06 + q * 0.1, 0.36 - q * 0.22);
+    for (const sd of [-1, 1]) P(st, cyl(0.025, 0.025, 0.7, 6), '#7a5a3a', sd * 0.55, 0.45, 0.2);
+    P(st, box(0.03, 0.03, 0.8), '#7a5a3a', 0.55, 0.78, 0.0, { rx: -0.45 });
+    P(st, box(0.03, 0.03, 0.8), '#7a5a3a', -0.55, 0.78, 0.0, { rx: -0.45 });
   }
   return g;
 }

@@ -48,6 +48,7 @@
 - 河面很宽，两岸是宽宽的绿洲：田野、椰枣树和泥砖村庄；再往外是沙漠，沙漠里有一片片小绿洲，还有 4 支骆驼队来回走
 - 东边有红海、珊瑚礁和苏伊士运河，西边有白沙漠、锡瓦绿洲、拜哈里耶绿洲和起伏的大沙海
 - 16 个地标：吉萨金字塔、狮身人面像、开罗城堡、开罗塔、汗·哈利利市场、盖贝依城堡、卡纳克神庙、门农巨像、菲莱神庙、努比亚村、阿斯旺高坝、阿布辛拜勒神庙、白沙漠、锡瓦绿洲、红海珊瑚礁、苏伊士运河
+- 胡夫金字塔可以走进去：北面的台阶通到盗洞口，里面的通道和墓室照着真实的内部结构做（盗洞、下降通道、地下墓室、花岗岩封石、上升通道、王后墓室、大走廊、前厅、国王墓室和上面的五间减压室，还有通风道、竖井、2017 年发现的“大空洞”和 2023 年看到的密封走廊）。沿着通道走、按 E 读介绍，找齐 9 个秘密；“看全景”能把整座金字塔变成透明的，看清每条通道在哪里
 - 10 个游船码头（吉萨、开罗、亚历山大、苏伊士运河、明亚、卢克索、帝王谷、阿斯旺、阿布辛拜勒、红海）：上船后，船会沿着尼罗河、地中海和运河真的开到目的地，按住屏幕或空格键开得更快，按 Esc 直接到岸；过河走桥，阿斯旺高坝上也能走
 - 河上有帆船和游轮，运河里有货轮，卢克索上空有热气球，金字塔旁边和沙漠里有骆驼队
 - 每完成一个职业，方尖碑广场上就有一座方尖碑的金顶亮起来；晚上可以去金字塔旁边的烟花台放烟花
@@ -100,7 +101,7 @@ python3 -m http.server 8000
 
 ## English
 
-Dream Planet is a 3D career adventure for children. Walk around a little Singapore planet, step into 8 career centres, read the info boards, chat with colleagues, pass the mentor's test and try out each job's work stations. The Wonder Door beside Jewel Changi opens a star map of other planets. The Egypt planet is ready: start by the pyramids at the North Pole, take a river boat up the Nile to the Valley of the Kings at the South Pole, check in at the pyramids, Karnak and Abu Simbel, and try 8 Egyptian careers (Conservator, Canal Pilot, Egyptologist, Agricultural Engineer, Vet, Archaeologist, Marine Biologist and Solar Engineer). Open it directly with `?planet=eg`. The other planets are still being built.
+Dream Planet is a 3D career adventure for children. Walk around a little Singapore planet, step into 8 career centres, read the info boards, chat with colleagues, pass the mentor's test and try out each job's work stations. The Wonder Door beside Jewel Changi opens a star map of other planets. The Egypt planet is ready: start by the pyramids at the North Pole, take a river boat up the Nile to the Valley of the Kings at the South Pole, check in at the pyramids, Karnak and Abu Simbel, walk inside the Great Pyramid (its passages and chambers follow the real plan, from the robbers' tunnel to the King's Chamber and the Subterranean Chamber), and try 8 Egyptian careers (Conservator, Canal Pilot, Egyptologist, Agricultural Engineer, Vet, Archaeologist, Marine Biologist and Solar Engineer). Open it directly with `?planet=eg`. The other planets are still being built.
 
 **Play online: <https://wabedaw.github.io/dream-planet/>** (English by default; switch to Chinese with the 中文 button or add `?lang=zh` to the address).
 

@@ -173,6 +173,13 @@ Khan el-Khalili, Abu Simbel). Egyptian people's names in their common English fo
 | 吉萨金字塔 / 狮身人面像 | Pyramids of Giza / Great Sphinx |
 | 开罗城堡 / 开罗塔 / 汗·哈利利市场 | Cairo Citadel / Cairo Tower / Khan el-Khalili |
 | 盖贝依城堡 | Citadel of Qaitbay |
+| 胡夫金字塔 / 走进金字塔 / 看全景 / 离开金字塔 | Great Pyramid of Khufu / walk inside the pyramid / Whole pyramid / Leave the pyramid |
+| 盗洞 / 原来的入口 / 人字形巨石 | the Robbers' Tunnel / the Original Entrance / pairs of leaning stones |
+| 下降通道 / 上升通道 / 花岗岩封石 / 水平通道 | Descending Passage / Ascending Passage / granite plugs / Horizontal Passage |
+| 地下墓室 / 王后墓室 / 大走廊 / 大台阶 | Subterranean Chamber / Queen's Chamber / Grand Gallery / Great Step |
+| 前厅 / 国王墓室 / 五间减压室 / 石棺 | Antechamber / King's Chamber / five relieving chambers / granite coffin |
+| 通风道 / 竖井 / 大空洞 / 密封走廊 / 缪子 | shafts / Well Shaft / the Big Void / sealed corridor / muons |
+| 离地 N 米 / 地下 N 米 | N m up / N m underground |
 | 卡纳克神庙 / 门农巨像 | Karnak Temple / Colossi of Memnon |
 | 菲莱神庙 / 努比亚村 / 阿斯旺高坝 | Philae Temple / Nubian Village / Aswan High Dam |
 | 阿布辛拜勒神庙 | Abu Simbel |
